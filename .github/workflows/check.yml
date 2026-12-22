@@ -53,7 +53,7 @@ jobs:
           # The tests look for this name on every system.
           g++ -std=c++17 -O2 -shared -fPIC -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I$CPP/dsp $CPP/jni/eq_jni.cpp $CPP/dsp/*.cpp -o playereq.dll
       - name: Test the app
-        run: chmod +x gradlew && $GRADLE testDebugUnitTest
+        run: $GRADLE testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
