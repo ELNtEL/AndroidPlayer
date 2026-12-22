@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// 64-bit ARM covers nearly every phone with Android 8 or later. The virtual phones on GitHub also need x86_64.
+val abis = (findProperty("abis") as String? ?: "arm64-v8a").split(',')
+
 android {
     namespace = "com.wondle.player"
     // The API we compile against. Behaviour on the phone is decided by targetSdk below.
@@ -17,8 +20,7 @@ android {
         targetSdk = 37
         versionCode = 5
         versionName = "0.8.0"
-        // 64-bit phones only, which covers nearly everything on Android 8 and later.
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += abis }
     }
 
     ndkVersion = "28.2.13676358"
@@ -43,8 +45,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // Only arm64 is used. Dropping the rest early saves hundreds of MB while building.
-            excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+            // Dropping unused processors early saves hundreds of MB while building.
+            excludes += (listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") - abis.toSet()).map { "lib/$it/**" }
             // These are zip files with a library's name, so there is nothing to strip from them.
             keepDebugSymbols += "**/*.zip.so"
         }

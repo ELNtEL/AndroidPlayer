@@ -45,4 +45,7 @@ The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-te
 - Downloading needs Android 10 or later. YouTube changes often: if every download fails, try again
   later, since the app updates yt-dlp itself.
 
+GitHub builds and tests every push, also on virtual phones: see `.github/workflows/check.yml` and
+`phone-tests/smoke.py`. What comes next is in [ROADMAP.md](ROADMAP.md).
+
 See [PHONE-TESTS.md](PHONE-TESTS.md) for what can only be checked on a phone.
