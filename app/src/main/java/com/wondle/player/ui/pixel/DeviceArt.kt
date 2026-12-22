@@ -404,3 +404,34 @@ fun PixelCanvas.drawMiniPlayer(c: DeviceColors, cover: Pixels?, title: String, s
     text(title, 22, 7, c.lcdInk, maxWidth = width - 30, skip = skip)
     drawBlocks(c, 22, 13, 14, 4, fraction)
 }
+
+// ---- The notifications
+
+/** The cover on the device's screen, as Android shows it in the notification and on the lock screen. */
+fun notificationCover(colors: CoverColors, source: Pixels, size: Int = 64): Pixels =
+    PixelCanvas(size, size).apply {
+        image(colors.pixelate(source, size, size), 0, 0)
+        for (y in 0 until size step 2) for (x in 0 until size) set(x, y, mix(pixels[x, y], BLACK, 0.10f))
+    }.pixels
+
+/** The download notification: a small screen with the song arriving on it. The [tall] one has a picture. */
+fun PixelCanvas.drawDownload(
+    c: DeviceColors, cover: Pixels?, title: String, status: String, fraction: Float?, tall: Boolean,
+) {
+    drawScreen(c, Area(0, 0, width, height), null)
+    val lcd = lcdOf(Area(0, 0, width, height), false)
+    val x = if (tall) lcd.x + lcd.height + 5 else lcd.x + 4
+    val end = lcd.right - 4
+    if (tall) drawArriving(c, Area(lcd.x + 5, lcd.y + 3, lcd.height - 6, lcd.height - 6), cover, fraction ?: 0f, 1)
+    val statusWidth = PixelText.width(status, PixelFont.Small)
+    if (tall) {
+        text(title, x, lcd.y + 4, c.lcdInk, PixelFont.Big, maxWidth = end - x)
+        text(status, x, lcd.y + 15, c.lcdInk, maxWidth = end - x)
+        drawBlocks(c, x, lcd.bottom - 8, (end - x) / 6, 5, fraction ?: 0f)
+    } else {
+        text(title, x, lcd.y + 1, c.lcdInk, maxWidth = end - x - statusWidth - 5)
+        text(status, end, lcd.y + 1, c.lcdInk, align = Align.End)
+        drawBlocks(c, x, lcd.bottom - 5, (end - x) / 5, 4, fraction ?: 0f)
+    }
+    for (y in lcd.y until lcd.bottom step 2) for (px in lcd.x until lcd.right) set(px, y, mix(pixels[px, y], BLACK, 0.07f))
+}

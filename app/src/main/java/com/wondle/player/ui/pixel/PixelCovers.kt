@@ -90,6 +90,12 @@ fun Bitmap.toPixels(): Pixels {
     return Pixels(readable.width, readable.height, colors)
 }
 
+/** Every pixel becomes a hard-edged square of [scale] x [scale]. */
+fun Pixels.toBitmap(scale: Int): Bitmap {
+    val small = Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888)
+    return Bitmap.createScaledBitmap(small, width * scale, height * scale, /* filter = */ false)
+}
+
 /** Draws text with the phone's fonts and turns it into pixels, for scripts we have no letters for. */
 fun systemTextMask(text: String, height: Int): Mask {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

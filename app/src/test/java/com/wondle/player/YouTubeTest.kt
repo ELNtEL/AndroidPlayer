@@ -23,16 +23,24 @@ import com.wondle.player.data.youtube.StreamException
 import com.wondle.player.data.youtube.parseSearchResults
 import com.wondle.player.data.youtube.parseStream
 import com.wondle.player.data.youtube.savedVideoId
+import com.wondle.player.playback.CoverBitmapLoader
 import com.wondle.player.playback.ErrorSkipper
 import com.wondle.player.playback.QueueStore
 import com.wondle.player.playback.StreamErrorPolicy
 import com.wondle.player.playback.YouTubeDataSource
+import com.wondle.player.playback.coverOf
 import com.wondle.player.playback.newMediaId
+import com.wondle.player.playback.nextRepeatMode
 import com.wondle.player.playback.toMediaItem
 import com.wondle.player.playback.toOnlineSong
 import com.wondle.player.playback.toQueueItem
 import com.wondle.player.playback.trackIdOf
 import com.wondle.player.playback.videoIdOf
+import com.wondle.player.ui.pixel.BigCover
+import com.wondle.player.ui.pixel.CoverColors
+import com.wondle.player.ui.pixel.patternCover
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -156,6 +164,23 @@ class YouTubeTest {
         assertNull(videoIdOf("yt-../../etc:1"))
         assertEquals("dQw4w9WgXcQ", savedVideoId("/storage/emulated/0/Music/Player/Song [Live] [dQw4w9WgXcQ].m4a"))
         assertNull(savedVideoId("/storage/emulated/0/Music/Song [Live].mp3"))
+    }
+
+    @Test fun `the notification shows the same picture as the player`() {
+        assertEquals(song.cover, coverOf(song.toMediaItem().mediaMetadata.artworkUri!!))
+        assertEquals(7L, coverOf(track(7).toMediaItem().mediaMetadata.artworkUri!!)?.trackId)
+        assertNull(coverOf(Uri.parse("https://example.com/picture")))
+
+        val source = patternCover("Blue")
+        val loader = CoverBitmapLoader(CoroutineScope(Dispatchers.Default)) { BigCover(source, CoverColors.of(source)) }
+        val picture = loader.loadBitmap(track(7).toMediaItem().mediaMetadata.artworkUri!!).get(20, TimeUnit.SECONDS)
+        assertEquals(512, picture.width)
+        assertEquals(picture.getPixel(0, 0), picture.getPixel(7, 7)) // One big pixel
+    }
+
+    @Test fun `repeat goes through its three modes`() {
+        val modes = generateSequence(Player.REPEAT_MODE_OFF, ::nextRepeatMode).take(4).toList()
+        assertEquals(listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL, Player.REPEAT_MODE_ONE, Player.REPEAT_MODE_OFF), modes)
     }
 
     @Test fun `a mixed queue survives a restart`() = runTest {

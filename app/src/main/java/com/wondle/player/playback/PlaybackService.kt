@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
@@ -29,8 +30,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.wondle.player.MainActivity
 import com.wondle.player.PlayerApp
 import com.wondle.player.R
+import com.wondle.player.data.Cover
 import com.wondle.player.data.db.PlaybackState
 import com.wondle.player.data.trackUri
+import com.wondle.player.ui.pixel.BigCover
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +44,17 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Pressed in the notification or on the lock screen
+private val TOGGLE_SHUFFLE = SessionCommand("com.wondle.player.TOGGLE_SHUFFLE", Bundle.EMPTY)
+private val CYCLE_REPEAT = SessionCommand("com.wondle.player.CYCLE_REPEAT", Bundle.EMPTY)
+
+fun nextRepeatMode(mode: Int): Int = when (mode) {
+    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+    else -> Player.REPEAT_MODE_OFF
+}
 
 val SET_SHUFFLED = SessionCommand("com.wondle.player.SET_SHUFFLED", Bundle.EMPTY)
 const val KEY_SHUFFLED = "shuffled"
@@ -82,8 +96,9 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(openApp)
             .setCallback(SessionCallback())
-            .setBitmapLoader(CacheBitmapLoader(CoverBitmapLoader(this, scope)))
+            .setBitmapLoader(CacheBitmapLoader(CoverBitmapLoader(scope, ::findCover)))
             .setSessionExtras(shuffleExtras())
+            .setMediaButtonPreferences(extraButtons())
             .build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) },
@@ -156,7 +171,49 @@ class PlaybackService : MediaSessionService() {
     private fun restore(saved: SavedQueue) {
         player.repeatMode = saved.repeatMode
         queue.restore(saved.items, saved.index, saved.positionMs, saved.originalOrder)
+        showShuffle()
+    }
+
+    /** Tells the screens and the notification whether shuffle is on. */
+    private fun showShuffle() {
         session.setSessionExtras(shuffleExtras())
+        session.setMediaButtonPreferences(extraButtons())
+    }
+
+    /** Android draws previous, play and next itself. These two come beside them, with our own icons. */
+    private fun extraButtons(): List<CommandButton> = listOf(
+        CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+            .setCustomIconResId(if (queue.isShuffled) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle)
+            .setDisplayName(if (queue.isShuffled) "Shuffle is on" else "Shuffle is off")
+            .setSessionCommand(TOGGLE_SHUFFLE)
+            .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .build(),
+        CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+            .setCustomIconResId(
+                when (player.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one
+                    Player.REPEAT_MODE_ALL -> R.drawable.ic_repeat_on
+                    else -> R.drawable.ic_repeat
+                },
+            )
+            .setDisplayName(
+                when (player.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> "Repeating this song"
+                    Player.REPEAT_MODE_ALL -> "Repeating the queue"
+                    else -> "Repeat is off"
+                },
+            )
+            .setSessionCommand(CYCLE_REPEAT)
+            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .build(),
+    )
+
+    /** The same picture as on the player, which is made from the album's name if there is no cover. */
+    private suspend fun findCover(cover: Cover): BigCover {
+        val item = withContext(Dispatchers.Main) {
+            queue.items().find { it.mediaMetadata.artworkUri?.let(::coverOf) == cover }?.toQueueItem()
+        }
+        return app.covers.big(item?.cover ?: cover, item?.let { it.album ?: it.title }.orEmpty())
     }
 
     private fun shuffleExtras() = Bundle().apply { putBoolean(KEY_SHUFFLED, queue.isShuffled) }
@@ -200,6 +257,7 @@ class PlaybackService : MediaSessionService() {
             ) {
                 savePosition()
             }
+            if (events.contains(Player.EVENT_REPEAT_MODE_CHANGED)) session.setMediaButtonPreferences(extraButtons())
         }
     }
 
@@ -209,7 +267,7 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             val default = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).build()
-            val sessionCommands = default.availableSessionCommands.buildUpon()
+            val sessionCommands = default.availableSessionCommands.buildUpon().add(TOGGLE_SHUFFLE).add(CYCLE_REPEAT)
             if (controller.packageName == packageName) sessionCommands.add(SET_SHUFFLED)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(sessionCommands.build())
@@ -226,11 +284,16 @@ class PlaybackService : MediaSessionService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand != SET_SHUFFLED) {
-                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            when (customCommand) {
+                SET_SHUFFLED -> queue.setShuffled(args.getBoolean(KEY_SHUFFLED))
+                TOGGLE_SHUFFLE -> queue.setShuffled(!queue.isShuffled)
+                CYCLE_REPEAT -> {
+                    player.repeatMode = nextRepeatMode(player.repeatMode)
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
-            queue.setShuffled(args.getBoolean(KEY_SHUFFLED))
-            session.setSessionExtras(shuffleExtras())
+            showShuffle()
             saveQueueNow()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }

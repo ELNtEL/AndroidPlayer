@@ -19,6 +19,7 @@ import com.wondle.player.playback.KEY_SHUFFLED
 import com.wondle.player.playback.PlaybackService
 import com.wondle.player.playback.QueueItem
 import com.wondle.player.playback.SET_SHUFFLED
+import com.wondle.player.playback.nextRepeatMode
 import com.wondle.player.playback.toMediaItem
 import com.wondle.player.playback.toQueueItem
 import kotlinx.coroutines.Dispatchers
@@ -187,11 +188,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() { // Given the
     fun toggleShuffle() = withController { it.sendShuffled(!_state.value.shuffled) }
 
     fun cycleRepeat() = withController {
-        it.repeatMode = when (it.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
+        it.repeatMode = nextRepeatMode(it.repeatMode)
     }
 
     fun playAt(index: Int) = withController {

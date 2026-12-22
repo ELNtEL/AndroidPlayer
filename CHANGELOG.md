@@ -3,6 +3,8 @@
 ## 0.9.0
 - Search YouTube: press the last key in the library
 - Play songs from YouTube without downloading them, with the equalizer and in the background
+- New notification and lock screen: the pixel cover in the device's colors, with shuffle and repeat
+- Downloads show a small device screen in the notifications
 - Keep a song you like with one key, and it is saved to your phone (Android 10 or later)
 
 ## 0.8.0

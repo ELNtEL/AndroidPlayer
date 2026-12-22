@@ -70,7 +70,12 @@ If something fails, note its number and what you saw. Start with a low volume.
 41. Use all 10 bands, turn the screen off and listen for 30 minutes. There should be no dropouts, stutters or stops.
     If it stops: Settings > Apps > Player > Battery > Unrestricted, and try again.
 
-## I. YouTube
+## I. Notification and lock screen
+- Play songs with different covers. The notification and lock screen show the pixel cover, also for songs without one.
+- Press shuffle and repeat there. Their icons change, and so do the ones in the app. Change them in the app too.
+- Save a song from YouTube. The notification shows a small screen. Expand it: the picture appears from top to bottom.
+
+## J. YouTube
 Needs a connection. The first search is slow, because yt-dlp unpacks and updates itself.
 - Press the last key in the library and search for a song. Results show pictures, channels and lengths.
 - Tap one. The player shows TUNING IN, then it plays. Drag Low, Mid and Hi, and turn the dial.
