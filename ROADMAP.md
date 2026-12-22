@@ -4,7 +4,7 @@ One milestone at a time. Each one ends with something you can install and use.
 
 ## M1 (0.8.0): the new design works
 **MVP:** everything the old version did, in the pixel design, on one real phone.
-- [ ] It builds, and all automatic tests pass
+- [x] It builds, and all automatic tests pass
 - [ ] Installed on El's phone over 0.7.0, with the library still there
 - [ ] One song downloaded from a pasted YouTube link
 - [ ] PHONE-TESTS.md sections A to G pass
