@@ -11,7 +11,7 @@ One milestone at a time. Each one ends with something you can install and use.
 
 ## M2 (0.9.0): it works on other phones
 **MVP:** someone else can install it and play their music.
-- [ ] Every push is tried on virtual phones with Android 8, 10, 13 and 16, in four screen sizes
+- [x] Every push is tried on virtual phones with Android 8, 10, 13 and 16, in four screen sizes
 - [ ] 30 minutes of background playback on a real Samsung, and on a real Xiaomi or Oppo
 - [ ] Smooth scrolling on a cheap phone
 - [ ] A separate APK for 32-bit phones
@@ -19,7 +19,7 @@ One milestone at a time. Each one ends with something you can install and use.
 ## M3 (1.0.0): public on GitHub
 **MVP:** a stranger can download it from the Releases page and update it later.
 - [ ] A signing key of its own, with a backup (before anyone else installs it: it can't be changed later)
-- [ ] License (GPL-3.0, like the YouTube library)
+- [x] License (GPL-3.0, like the YouTube library)
 - [ ] README with screenshots and install steps, and the repository made public
 - [ ] Tagging a version builds the APKs and publishes them
 

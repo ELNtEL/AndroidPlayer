@@ -1,9 +1,19 @@
 # Player
 
-A personal Android music player. It plays offline, and only uses the internet to download songs
+A music player for Android. It plays offline, and only uses the internet to download songs
 from YouTube links that you give it.
 
 It looks like an old pocket device, and takes its colors from the cover of the song that is playing.
+
+## Download
+1. On your phone, open the [latest release](https://github.com/ELNtEL/AndroidPlayer/releases/latest) and download the `.apk` file.
+2. Open the file. Android asks whether your browser may install apps: allow it, then install.
+3. Open Player and let it read your music.
+
+It needs Android 8 or later on a 64-bit phone. Install newer versions over the old one: your
+playlists and settings stay.
+
+Please only download songs that you are allowed to.
 
 ## Build
 Double-click `build-and-install.cmd` to build and install on a connected phone (it does not run the tests). Or by hand:
@@ -49,3 +59,15 @@ GitHub builds and tests every push, also on virtual phones: see `.github/workflo
 `phone-tests/smoke.py`. What comes next is in [ROADMAP.md](ROADMAP.md).
 
 See [PHONE-TESTS.md](PHONE-TESTS.md) for what can only be checked on a phone.
+
+## Release
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and describe the changes in `CHANGELOG.md`.
+2. Push a tag with the same name, such as `v0.8.0`. GitHub then runs every check, builds the APK, signs it and
+   publishes it. Nothing is published if a check fails.
+
+Releases are signed with a key that is not in this repository. Android refuses updates signed with
+another key, so losing it means that everyone has to reinstall.
+
+## License
+[GPL-3.0](LICENSE). Downloading uses [youtubedl-android](https://github.com/yausername/youtubedl-android),
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) and FFmpeg.

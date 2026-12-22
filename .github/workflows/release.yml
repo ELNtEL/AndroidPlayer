@@ -1,0 +1,50 @@
+# Pushing a tag such as v0.8.0 runs every check, then publishes the app on the Releases page.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # To create the release
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the app's version
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "::error::The app says $VERSION, the tag says $GITHUB_REF_NAME"; exit 1; }
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has nothing about $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Accept the Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build and sign
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_FILE: ${{ runner.temp }}/player.jks
+        run: |
+          [ -n "$RELEASE_KEY" ] && [ -n "$RELEASE_KEY_PASSWORD" ] || { echo "::error::The signing key is not in the repository's secrets"; exit 1; }
+          echo "$RELEASE_KEY" | base64 -di > "$RELEASE_KEY_FILE"
+          ./gradlew --console=plain --no-configuration-cache assembleRelease
+          APK="Player-$VERSION.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$APK"
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
+          if grep -q "Android Debug" certs.txt; then echo "::error::Signed with the debug key"; exit 1; fi
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Player $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "Player-$VERSION.apk" "Player-$VERSION.apk.sha256"

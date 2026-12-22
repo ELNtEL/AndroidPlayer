@@ -2,8 +2,10 @@
 name: Check
 on:
   push:
+    branches: ["**"]
     paths-ignore: ["**.md", "**.cmd"]
   workflow_dispatch:
+  workflow_call: # A release runs all of this first
 permissions:
   contents: read
 concurrency:
@@ -23,8 +25,14 @@ jobs:
       - name: Accept the Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build
-        run: chmod +x gradlew && $GRADLE assembleRelease -Pabis=arm64-v8a,x86_64
-      # Signed with a throwaway key, so it can't update an app that was installed from somewhere else.
+        # Signed with a throwaway key, so it can't update an app that was installed from somewhere else.
+        run: |
+          export RELEASE_KEY_FILE="$RUNNER_TEMP/test.jks" RELEASE_KEY_PASSWORD=only-for-testing
+          keytool -genkeypair -keystore "$RELEASE_KEY_FILE" -storepass "$RELEASE_KEY_PASSWORD" -alias player \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Player test"
+          $GRADLE assembleRelease -Pabis=arm64-v8a,x86_64
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "CN=Player test"
       - uses: actions/upload-artifact@v4
         with: { name: app-for-testing, path: app/build/outputs/apk/release/app-release.apk, retention-days: 7 }
 

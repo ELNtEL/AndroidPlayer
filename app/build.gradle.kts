@@ -7,6 +7,14 @@ plugins {
 // 64-bit ARM covers nearly every phone with Android 8 or later. The virtual phones on GitHub also need x86_64.
 val abis = (findProperty("abis") as String? ?: "arm64-v8a").split(',')
 
+// The key that releases are signed with stays outside the project: on GitHub it is in the repository's
+// secrets, and on the owner's PC in the AndroidPlayer-key folder. Without it, the debug key is used.
+val keyFolder = File(System.getProperty("user.home"), "AndroidPlayer-key")
+val releaseKey = System.getenv("RELEASE_KEY_FILE")?.let(::File) ?: File(keyFolder, "player.jks")
+val releasePassword = System.getenv("RELEASE_KEY_PASSWORD")
+    ?: File(keyFolder, "password.txt").takeIf { it.exists() }?.readText()?.trim()
+val hasReleaseKey = releaseKey.exists() && !releasePassword.isNullOrEmpty()
+
 android {
     namespace = "com.wondle.player"
     // The API we compile against. Behaviour on the phone is decided by targetSdk below.
@@ -31,13 +39,20 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseKey) create("release") {
+            storeFile = releaseKey
+            storePassword = releasePassword
+            keyAlias = "player"
+            keyPassword = releasePassword
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Personal sideloaded app: the debug key is enough, and lets either build update the other.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
     buildFeatures { compose = true }
