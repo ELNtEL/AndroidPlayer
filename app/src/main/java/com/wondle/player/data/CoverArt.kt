@@ -11,8 +11,11 @@ import android.provider.MediaStore
 import android.util.Size
 import com.wondle.player.data.db.Track
 
-/** What to load. Including the modified time refreshes the art after a file is retagged. */
-data class Cover(val trackId: Long, val dateModified: Long)
+/**
+ * What to load. Including the modified time refreshes the art after a file is retagged. Songs that
+ * are not on the phone have a [videoId], and their picture comes from YouTube.
+ */
+data class Cover(val trackId: Long, val dateModified: Long, val videoId: String? = null)
 
 val Track.cover: Cover get() = Cover(id, dateModified)
 

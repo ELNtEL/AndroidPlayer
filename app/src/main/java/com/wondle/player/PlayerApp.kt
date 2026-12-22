@@ -23,6 +23,9 @@ import com.wondle.player.data.scan.MediaStoreScanner
 import com.wondle.player.data.settings.SettingsRepository
 import com.wondle.player.data.settings.settingsStore
 import com.wondle.player.data.trackUri
+import com.wondle.player.data.youtube.StreamCache
+import com.wondle.player.data.youtube.YtDlp
+import com.wondle.player.data.youtube.loadThumbnail
 import com.wondle.player.eq.EqEngine
 import com.wondle.player.eq.EqRepository
 import com.wondle.player.playback.OutputMonitor
@@ -66,7 +69,10 @@ class PlayerApp : Application() {
             database.trackDao(), MediaStoreScanner(this), ::hasAudioPermission, database.playlistDao()::fileMoved,
         )
     }
-    val covers = CoverStore { cover, sizePx -> loadCoverBitmap(this, trackUri(cover.trackId), sizePx)?.toPixels() }
+    val covers = CoverStore { cover, sizePx ->
+        val bitmap = cover.videoId?.let(::loadThumbnail) ?: loadCoverBitmap(this, trackUri(cover.trackId), sizePx)
+        bitmap?.toPixels()
+    }
     val playlists by lazy { PlaylistRepository(database.playlistDao()) }
 
     val eqEngine by lazy { EqEngine() }
@@ -78,14 +84,17 @@ class PlayerApp : Application() {
 
     val queueStore by lazy { QueueStore(database.queueDao(), this) }
 
-    val downloads by lazy { DownloadQueue(YtDlpDownloader(this), { describeFailure(it.message) }, ::toast) }
+    val ytDlp by lazy { YtDlp(this) }
+    val streams by lazy { StreamCache(ytDlp) }
+
+    val downloads by lazy { DownloadQueue(YtDlpDownloader(this, ytDlp), { describeFailure(it.message) }, ::toast) }
 
     /** Saving to the Music folder without a storage permission needs Android 10. */
     val canDownload = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
     /** Call from a screen. False if this video is already in the queue. */
-    fun download(videoId: String): Boolean {
-        if (!downloads.add(videoId)) return false
+    fun download(videoId: String, title: String? = null): Boolean {
+        if (!downloads.add(videoId, title)) return false
         DownloadService.start(this)
         return true
     }

@@ -82,6 +82,7 @@ class PlayerActions(
     val setTimer: (minutes: Int) -> Unit = {},
     val stopAfterSong: () -> Unit = {},
     val cancelTimer: () -> Unit = {},
+    val keep: () -> Unit = {},
     val close: () -> Unit = {},
 )
 
@@ -100,7 +101,17 @@ fun rememberPosition(mediaId: String?, isPlaying: Boolean, position: () -> Long)
 
 private enum class Menu { Main, Timer }
 
-/** @param timer describes the running sleep timer, or is null when it is off. */
+/** Whether a song from YouTube is on the phone too. */
+sealed interface KeepState {
+    data object NotKept : KeepState
+    data object Kept : KeepState
+    data class Saving(val percent: Int?) : KeepState
+}
+
+/**
+ * @param timer describes the running sleep timer, or is null when it is off.
+ * @param keep null for songs that are on the phone anyway.
+ */
 @Composable
 fun PlayerScreen(
     state: PlayerUiState,
@@ -110,6 +121,7 @@ fun PlayerScreen(
     eqOn: Boolean = false,
     tone: Tone = Tone(),
     timer: String? = null,
+    keep: KeepState? = null,
 ) {
     val item = state.current ?: return
     val grid = LocalGrid.current
@@ -138,7 +150,7 @@ fun PlayerScreen(
         paint = {
             if (menu == null) {
                 drawPlayerText(
-                    colors, layout.lcd, "TRACK ${state.index + 1}/${state.queue.size}", eqOn,
+                    colors, layout.lcd, if (state.isLoading) "TUNING IN" else "TRACK ${state.index + 1}/${state.queue.size}", eqOn,
                     item.title, ticker, item.artist ?: "UNKNOWN ARTIST", time,
                 )
                 val at = layout.picture
@@ -203,7 +215,24 @@ fun PlayerScreen(
         PixelKey(layout.playKeys[2], "Next", actions.next, KeyStyle.Cream, icon = Icon.Next)
         PixelKey(layout.bottomKeys[0], "Library", actions.close, text = "LIBRARY")
         PixelKey(layout.bottomKeys[1], "Queue", actions.openQueue, text = "QUEUE")
-        PixelKey(
+        // Shuffle is in the menu too, so this key can offer to save the song instead.
+        if (keep != null) {
+            PixelKey(
+                layout.bottomKeys[2],
+                when (keep) {
+                    KeepState.NotKept -> "Keep on this phone"
+                    KeepState.Kept -> "Kept on this phone"
+                    is KeepState.Saving -> "Saving to this phone"
+                },
+                actions.keep, KeyStyle.Main,
+                text = when (keep) {
+                    KeepState.NotKept -> "KEEP"
+                    KeepState.Kept -> "KEPT"
+                    is KeepState.Saving -> keep.percent?.let { "$it%" } ?: "SAVING"
+                },
+                lit = keep != KeepState.NotKept, enabled = keep == KeepState.NotKept,
+            )
+        } else PixelKey(
             layout.bottomKeys[2], "Shuffle", actions.toggleShuffle, text = "SHUFFLE", lit = state.shuffled,
             state = if (state.shuffled) "On" else "Off",
         )
@@ -365,6 +394,7 @@ private fun PlayerMenu(
                     },
                     actions.cycleRepeat,
                 )
+                MenuRow("SHUFFLE", if (state.shuffled) "ON" else "OFF", actions.toggleShuffle)
                 MenuRow("SLEEP", timer ?: "OFF") { onMenu(Menu.Timer) }
                 MenuRow("EQUALIZER", if (eqOn) "ON" else "OFF") {
                     onMenu(null)

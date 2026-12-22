@@ -26,8 +26,8 @@ android {
         applicationId = "com.wondle.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.8.0"
+        versionCode = 6
+        versionName = "0.9.0"
         ndk { abiFilters += abis }
     }
 

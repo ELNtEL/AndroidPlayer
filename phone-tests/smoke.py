@@ -179,11 +179,42 @@ back()  # Closes the keyboard, if there is one.
 if any(w.startswith("Songs, artists") for w, _ in nodes()):
     back()
 tap("Songs")
+tap("YouTube")
+find("Search YouTube")
+shell("input text piano")
+shell("input keyevent KEYCODE_ENTER")
+# YouTube often refuses GitHub's computers. That is not the app's fault, but it must say so clearly.
+answer = ""
+for _ in range(60):
+    words = [w for w, _ in nodes()]
+    check_alive("while searching YouTube")
+    answer = next((w for w in words if w.startswith(("No luck", "Nothing found"))), "")
+    results = [w for w in words if ", " in w and w not in ("Songs, artists, albums",) and not w.startswith(("Playing", "Searching", "Search "))]
+    if answer or len(results) > 2:
+        break
+    time.sleep(3)
+screenshot("10-youtube")
+if answer:
+    print(f"YouTube search: {answer}")
+elif len(results) > 2:
+    print(f"YouTube search: {len(results)} results, such as {results[:2]}")
+    tap(results[0])
+    for _ in range(30):
+        if playing():
+            break
+        time.sleep(2)
+    print("YouTube playback: " + ("it plays" if playing() else "it didn't start"))
+    check_alive("while playing from YouTube")
+    screenshot("10-youtube-playing")
+    shell("input keyevent KEYCODE_MEDIA_PAUSE")
+else:
+    raise SystemExit(f"YouTube search never finished. Found: {words}")
 if sdk >= 29:
-    tap("Add from YouTube")
+    tap("Links")
     find("Paste a YouTube link")
     screenshot("10-add")
-    tap("Back to the library")
+    tap("Back to YouTube")
+tap("Songs")
 tap("List options")
 tap("Settings")
 find("Dark case*")

@@ -2,7 +2,6 @@ package com.wondle.player.ui.add
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.wondle.player.data.download.Download
 import com.wondle.player.data.download.youTubeVideoId
+import com.wondle.player.data.youtube.loadThumbnail
 import com.wondle.player.ui.library.EntryMenu
 import com.wondle.player.ui.pixel.AddLayout
 import com.wondle.player.ui.pixel.Align
@@ -49,22 +49,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 private const val WAITING_ROW = 15
 
-/** The video's small picture from YouTube. Null without one: the screen just stays noisy. */
-private suspend fun loadThumbnail(videoId: String): Pixels? = withContext(Dispatchers.IO) {
+/** Null without a picture: the screen just stays noisy. */
+private suspend fun thumbnailPixels(videoId: String): Pixels? = withContext(Dispatchers.IO) {
     try {
-        val connection = URL("https://i.ytimg.com/vi/$videoId/mqdefault.jpg").openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        try {
-            connection.inputStream.use(BitmapFactory::decodeStream)?.toPixels()
-        } finally {
-            connection.disconnect()
-        }
+        loadThumbnail(videoId)?.toPixels()
     } catch (_: IOException) {
         null
     }
@@ -92,7 +83,7 @@ fun AddScreen(
 
     val thumbnail by produceState<Pixels?>(null, current?.videoId, layout) {
         value = null
-        val picture = current?.let { loadThumbnail(it.videoId) } ?: return@produceState
+        val picture = current?.let { thumbnailPixels(it.videoId) } ?: return@produceState
         value = withContext(Dispatchers.Default) {
             CoverColors.of(picture).pixelate(picture, layout.picture.width, layout.picture.height)
         }
@@ -159,7 +150,7 @@ fun AddScreen(
             },
             KeyStyle.Main, text = "PASTE LINK", font = PixelFont.Big,
         )
-        PixelKey(layout.keys[0], "Back to the library", onBack, text = "BACK")
+        PixelKey(layout.keys[0], "Back to YouTube", onBack, text = "BACK")
         PixelKey(
             layout.keys[1], "Cancel this download", { current?.let { onCancel(it.videoId) } }, KeyStyle.Cream,
             text = "CANCEL", enabled = busy,

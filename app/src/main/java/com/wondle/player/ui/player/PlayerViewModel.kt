@@ -14,6 +14,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.wondle.player.data.db.Track
+import com.wondle.player.data.youtube.OnlineSong
 import com.wondle.player.playback.KEY_SHUFFLED
 import com.wondle.player.playback.PlaybackService
 import com.wondle.player.playback.QueueItem
@@ -33,6 +34,8 @@ data class PlayerUiState(
     val queue: List<QueueItem> = emptyList(),
     val index: Int = 0,
     val isPlaying: Boolean = false,
+    /** Waiting for sound to arrive, which takes some seconds for songs from YouTube. */
+    val isLoading: Boolean = false,
     val durationMs: Long = 0,
     val shuffled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
@@ -109,6 +112,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() { // Given the
             // "Wants to play" rather than "is producing sound", so the button doesn't flicker.
             isPlaying = c.playWhenReady && c.playbackState != Player.STATE_IDLE &&
                 c.playbackState != Player.STATE_ENDED,
+            isLoading = c.playWhenReady && c.playbackState == Player.STATE_BUFFERING,
             durationMs = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
                 ?: queue.getOrNull(c.currentMediaItemIndex)?.durationMs ?: 0,
             shuffled = c.sessionExtras.getBoolean(KEY_SHUFFLED),
@@ -151,6 +155,18 @@ class PlayerViewModel(private val context: Context) : ViewModel() { // Given the
     }
 
     fun addToQueue(tracks: List<Track>) = withController { it.addMediaItems(tracks.map { t -> t.toMediaItem() }) }
+
+    fun playOnline(song: OnlineSong) = withController {
+        it.setMediaItem(song.toMediaItem())
+        it.prepare()
+        it.play()
+    }
+
+    fun playOnlineNext(song: OnlineSong) = withController {
+        it.addMediaItem(if (it.mediaItemCount == 0) 0 else it.currentMediaItemIndex + 1, song.toMediaItem())
+    }
+
+    fun addOnlineToQueue(song: OnlineSong) = withController { it.addMediaItem(song.toMediaItem()) }
 
     fun togglePlay() = withController {
         if (_state.value.isPlaying) {

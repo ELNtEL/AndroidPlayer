@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -216,7 +217,16 @@ fun PlaylistScreen(
     }
 }
 
-private const val FIELD_HEIGHT = 17
+const val FIELD_HEIGHT = 17
+
+/** What is left of a list below its search field. The keyboard covers its lower part, so it ends above that. */
+@Composable
+fun belowField(whole: Area): Area {
+    val grid = LocalGrid.current
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    val bottom = minOf(whole.bottom, if (keyboard > 0) grid.rows - keyboard / grid.unit - 2 else whole.bottom)
+    return Area(whole.x, whole.y + FIELD_HEIGHT, whole.width, (bottom - whole.y - FIELD_HEIGHT).coerceAtLeast(20))
+}
 
 @Composable
 fun SearchScreen(
@@ -241,10 +251,7 @@ fun SearchScreen(
     ) { whole ->
         val grid = LocalGrid.current
         SearchField(query, onQueryChange, Area(whole.x, whole.y, whole.width, FIELD_HEIGHT), Modifier.focusRequester(focus))
-        // The keyboard covers the keys and the lower part of the list, so the list ends above it.
-        val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
-        val bottom = minOf(whole.bottom, if (keyboard > 0) grid.rows - keyboard / grid.unit - 2 else whole.bottom)
-        val list = Area(whole.x, whole.y + FIELD_HEIGHT, whole.width, (bottom - whole.y - FIELD_HEIGHT).coerceAtLeast(20))
+        val list = belowField(whole)
         when {
             results.query.isBlank() -> EmptyMessage(list, "Find music", "By song, artist or album")
             results.isEmpty -> EmptyMessage(list, "Nothing found", "No song, artist or album has this name")
@@ -264,18 +271,26 @@ fun SearchScreen(
 
 /** Typing uses the phone's own letters, so the cursor and selecting text work as usual. */
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit, at: Area, modifier: Modifier) {
+fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    at: Area,
+    modifier: Modifier,
+    label: String = "Songs, artists, albums",
+    onSearch: (() -> Unit)? = null,
+) {
     val unit = LocalGrid.current.unit
     val colors = LocalDevice.current
     val ink = Color(colors.lcdInk)
     val size = with(LocalDensity.current) { (8 * unit).toSp() }
     BasicTextField(
         query, { onQueryChange(it.take(200)) },
-        modifier.at(unit, at).semantics { contentDescription = "Songs, artists, albums" },
+        modifier.at(unit, at).semantics { contentDescription = label },
         singleLine = true,
         textStyle = TextStyle(ink, size, FontWeight.Bold, fontFamily = FontFamily.Monospace),
         cursorBrush = SolidColor(ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = onSearch?.let { search -> { search() } }),
         decorationBox = { field ->
             Row(
                 Modifier.pixels(unit) {

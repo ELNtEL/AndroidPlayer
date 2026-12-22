@@ -10,6 +10,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -65,6 +68,13 @@ class PlaybackService : MediaSessionService() {
         player.addListener(ErrorSkipper(player, app::showMessage))
         player.addListener(QueueSaver())
         player.addListener(app.sleepTimer.listener)
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Wi-Fi may only sleep if the song is on the phone.
+                val online = mediaItem != null && videoIdOf(mediaItem.mediaId) != null
+                player.setWakeMode(if (online) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
+            }
+        })
 
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
@@ -104,7 +114,12 @@ class PlaybackService : MediaSessionService() {
         val renderers = EqRenderersFactory(this, app.eqEngine)
         // Allows seeking in MP3 and AAC files that have no seek table.
         val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
-        return ExoPlayer.Builder(this, renderers, DefaultMediaSourceFactory(this, extractors))
+        val web = DefaultHttpDataSource.Factory().setConnectTimeoutMs(15_000).setReadTimeoutMs(15_000)
+        val songs = DataSource.Factory {
+            YouTubeDataSource(DefaultDataSource(this, /* allowCrossProtocolRedirects = */ false), web.createDataSource(), app.streams)
+        }
+        val sources = DefaultMediaSourceFactory(songs, extractors).setLoadErrorHandlingPolicy(StreamErrorPolicy())
+        return ExoPlayer.Builder(this, renderers, sources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -159,10 +174,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun saveQueueNow() {
-        val ids = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+        val items = queue.items()
+        val ids = items.map { it.mediaId }
+        val online = items.mapNotNull { it.toOnlineSong() }
         val original = queue.originalOrder
         val state = currentState()
-        app.saveInOrder { app.queueStore.saveQueue(ids, original, state) }
+        app.saveInOrder { app.queueStore.saveQueue(ids, original, state, online) }
     }
 
     private inner class QueueSaver : Player.Listener {
@@ -218,16 +235,27 @@ class PlaybackService : MediaSessionService() {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
-        /** File addresses are never accepted from outside: they are rebuilt from the track's id. */
-        private fun resolve(items: List<MediaItem>): List<MediaItem> = items.mapNotNull { item ->
-            trackIdOf(item.mediaId)?.let { item.buildUpon().setUri(trackUri(it)).build() }
-        }
+        /**
+         * Addresses are never accepted from outside: they are rebuilt from the song's id. Only our own
+         * screens can add songs from YouTube, so other apps can't make this one go online.
+         */
+        private fun resolve(items: List<MediaItem>, from: MediaSession.ControllerInfo): List<MediaItem> =
+            items.mapNotNull { item ->
+                val trackId = trackIdOf(item.mediaId)
+                if (trackId != null) {
+                    item.buildUpon().setUri(trackUri(trackId)).build()
+                } else if (from.packageName == packageName) {
+                    item.toOnlineSong()?.toMediaItem(item.mediaId)
+                } else {
+                    null
+                }
+            }
 
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
-        ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(resolve(mediaItems))
+        ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(resolve(mediaItems, controller))
 
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -236,7 +264,7 @@ class PlaybackService : MediaSessionService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaItemsWithStartPosition> {
-            val (items, index) = queue.arrangeNew(resolve(mediaItems), startIndex)
+            val (items, index) = queue.arrangeNew(resolve(mediaItems, controller), startIndex)
             return Futures.immediateFuture(MediaItemsWithStartPosition(items, index, startPositionMs))
         }
 

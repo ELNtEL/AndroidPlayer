@@ -54,6 +54,7 @@ import com.wondle.player.ui.pixel.DeviceColors
 import com.wondle.player.ui.pixel.DeviceHost
 import com.wondle.player.ui.pixel.LocalCovers
 import com.wondle.player.ui.pixel.rememberBigCover
+import com.wondle.player.ui.player.KeepState
 import com.wondle.player.ui.player.PlayerActions
 import com.wondle.player.ui.player.PlayerScreen
 import com.wondle.player.ui.player.PlayerViewModel
@@ -61,6 +62,8 @@ import com.wondle.player.ui.player.QueueScreen
 import com.wondle.player.ui.settings.FoldersScreen
 import com.wondle.player.ui.settings.FoldersViewModel
 import com.wondle.player.ui.theme.PlayerTheme
+import com.wondle.player.ui.youtube.OnlineActions
+import com.wondle.player.ui.youtube.YouTubeViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -76,6 +79,7 @@ class MainActivity : ComponentActivity() {
             initializer { FoldersViewModel(app.library, app.settings) }
             initializer { PlayerViewModel(app) }
             initializer { EqViewModel(app) }
+            initializer { YouTubeViewModel(app.library.tracks, { app.ytDlp.prepare() }, { app.ytDlp.search(it) }) }
         }
     }
 
@@ -210,7 +214,19 @@ class MainActivity : ComponentActivity() {
                 delay(5_000)
             }
         }
-        val actions = remember {
+        val downloads by app.downloads.items.collectAsStateWithLifecycle()
+        val youTube: YouTubeViewModel = viewModel(factory = factory)
+        val saved by youTube.saved.collectAsStateWithLifecycle()
+        val keep = rememberKeep()
+        val keepState = playing.current?.videoId?.takeIf { app.canDownload }?.let { id ->
+            val download = downloads.find { it.videoId == id }
+            when {
+                download != null -> KeepState.Saving(download.percent)
+                id in saved -> KeepState.Kept
+                else -> KeepState.NotKept
+            }
+        }
+        val actions = remember(keep) {
             PlayerActions(
                 togglePlay = player::togglePlay,
                 next = player::next,
@@ -228,10 +244,13 @@ class MainActivity : ComponentActivity() {
                 setTimer = app.sleepTimer::startMinutes,
                 stopAfterSong = app.sleepTimer::stopAfterSong,
                 cancelTimer = app.sleepTimer::cancel,
+                keep = {
+                    player.state.value.current?.let { song -> song.videoId?.let { keep(it, song.title) } }
+                },
                 close = { open(Screen.Library) },
             )
         }
-        PlayerScreen(playing, player::positionMs, cover, actions, eq.enabled, eq.tone, left)
+        PlayerScreen(playing, player::positionMs, cover, actions, eq.enabled, eq.tone, left, keepState)
     }
 
     @Composable
@@ -253,28 +272,58 @@ class MainActivity : ComponentActivity() {
                 },
             )
         }
+        val downloads by app.downloads.items.collectAsStateWithLifecycle()
+        val keep = rememberKeep()
+        val online = remember(keep) {
+            OnlineActions(
+                play = player::playOnline,
+                playNext = {
+                    player.playOnlineNext(it)
+                    app.showMessage("Playing next: ${it.title}")
+                },
+                addToQueue = {
+                    player.addOnlineToQueue(it)
+                    app.showMessage("Added to queue: ${it.title}")
+                },
+                keep = if (!app.canDownload) null else ({
+                    app.showMessage(if (keep(it.videoId, it.title)) "Saving: ${it.title}" else "Already on its way")
+                }),
+                openDownloads = if (app.canDownload) ({ open(Screen.Add) }) else null,
+            )
+        }
         LibraryShell(
             library, playing, player::positionMs, actions, app::requestRescan, app::showMessage,
             onOpenSettings = { open(Screen.Settings) },
             onOpenPlayer = { open(Screen.Player) },
             onTogglePlay = player::togglePlay,
-            onAdd = if (app.canDownload) ({ open(Screen.Add) }) else null,
+            youTubeViewModel = viewModel(factory = factory),
+            onlineActions = online,
+            downloading = downloads.size,
         )
+    }
+
+    /** Starts a download. False if it was already waiting. */
+    @Composable
+    private fun rememberKeep(): (videoId: String, title: String?) -> Boolean {
+        // Downloads work without this permission, but then their progress notification is hidden.
+        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        return remember(askNotifications) {
+            { videoId, title ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                app.download(videoId, title)
+            }
+        }
     }
 
     @Composable
     private fun Add(onBack: () -> Unit) {
-        // Downloads work without this permission, but then their progress notification is hidden.
-        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        val keep = rememberKeep()
         val downloads by app.downloads.items.collectAsStateWithLifecycle()
         AddScreen(
             downloads,
-            onDownload = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                app.download(it)
-            },
+            onDownload = { keep(it, null) },
             onCancel = app.downloads::cancel,
             onBack = onBack,
         )

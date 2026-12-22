@@ -14,6 +14,7 @@ import androidx.room.Upsert
 data class QueueEntry(
     @PrimaryKey val position: Int,
     val mediaId: String,
+    /** -1 for a song from YouTube, which [mediaId] names. */
     val trackId: Long,
     /** Place in the order before shuffling, or -1 if added since. */
     val originalPosition: Int,
@@ -38,6 +39,10 @@ interface QueueDao {
             "JOIN tracks ON tracks.id = queue.trackId ORDER BY queue.position",
     )
     suspend fun loadQueue(): List<QueuedTrack>
+
+    /** Every row, including songs that are not on the phone. */
+    @Query("SELECT * FROM queue ORDER BY position")
+    suspend fun loadEntries(): List<QueueEntry>
 
     @Query("SELECT * FROM playback_state WHERE id = 0")
     suspend fun loadState(): PlaybackState?

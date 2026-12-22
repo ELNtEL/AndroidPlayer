@@ -21,19 +21,27 @@ fun titleFromFileName(name: String): String =
 fun titleFromOutput(line: String): String? =
     line.substringAfter("[download] Destination: ", "").trim().ifEmpty { null }?.let(::titleFromFileName)
 
-/** Turns yt-dlp's error output into one sentence. Its warnings are normal, so they are ignored. */
-fun describeFailure(output: String?): String {
-    val error = output.orEmpty().lines().firstOrNull { it.startsWith("ERROR:") }
-        ?.removePrefix("ERROR:")?.trim() ?: output.orEmpty().trim()
+/** The error in yt-dlp's output. Its warnings are normal, so they are ignored. */
+private fun errorIn(output: String?): String = output.orEmpty().lines().firstOrNull { it.startsWith("ERROR:") }
+    ?.removePrefix("ERROR:")?.trim() ?: output.orEmpty().trim()
+
+fun isConnectionProblem(output: String?): Boolean {
+    val error = errorIn(output)
+    return listOf("resolve host", "failed to resolve", "network is unreachable", "no address associated", "timed out")
+        .any { error.contains(it, ignoreCase = true) }
+}
+
+/** Turns yt-dlp's error output into one sentence. [what] is what was being tried. */
+fun describeFailure(output: String?, what: String = "The download"): String {
+    val error = errorIn(output)
     fun has(vararg texts: String) = texts.any { error.contains(it, ignoreCase = true) }
     return when {
-        has("resolve host", "failed to resolve", "network is unreachable", "no address associated", "timed out") ->
-            "Couldn't reach YouTube. Check your connection."
-        has("confirm your age") -> "This video needs a signed-in account, so it can't be downloaded."
-        has("sign in to confirm") -> "YouTube is refusing downloads from this connection. Try again later."
+        isConnectionProblem(output) -> "Couldn't reach YouTube. Check your connection."
+        has("confirm your age") -> "This video needs a signed-in account, so it can't be used here."
+        has("sign in to confirm") -> "YouTube is refusing this connection. Try again later."
         has("private video", "video unavailable", "not available", "removed") -> "This video isn't available."
         has("no space left", "ENOSPC") -> "Your phone's storage is full."
-        error.isEmpty() -> "The download failed."
-        else -> "The download failed: ${error.take(140)}"
+        error.isEmpty() -> "$what failed."
+        else -> "$what failed: ${error.take(140)}"
     }
 }

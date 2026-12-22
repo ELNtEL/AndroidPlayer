@@ -4,30 +4,22 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Log
 import android.webkit.MimeTypeMap
-import com.yausername.ffmpeg.FFmpeg
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLException
+import com.wondle.player.data.youtube.YtDlp
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** Songs are saved here, so they stay on the phone if the app is uninstalled. */
 private val MUSIC_FOLDER = "${Environment.DIRECTORY_MUSIC}/Player"
-
-private const val LAST_UPDATE = "last_update"
 
 /**
  * Runs yt-dlp on the phone. It downloads into the app's private cache, and only a finished file is
  * added to the Music folder. Needs Android 10, where that takes no storage permission.
  */
-class YtDlpDownloader(private val context: Context) : AudioDownloader {
-    private val prefs = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
-
+class YtDlpDownloader(private val context: Context, private val ytDlp: YtDlp) : AudioDownloader {
     // Everything inside blocks its thread. runInterruptible interrupts it when the download is
     // cancelled, and the library then stops the yt-dlp process.
     override suspend fun download(
@@ -36,29 +28,18 @@ class YtDlpDownloader(private val context: Context) : AudioDownloader {
     ): SavedSong = runInterruptible(Dispatchers.IO) {
         findSaved(videoId)?.let { return@runInterruptible SavedSong(titleFromFileName(it), alreadyThere = true) }
 
-        // The first call unpacks Python and FFmpeg. Later calls return at once.
-        YoutubeDL.getInstance().init(context)
-        FFmpeg.getInstance().init(context)
-        updateIfOld()
-
         val folder = File(context.cacheDir, "downloads").apply {
             deleteRecursively()
             mkdirs()
         }
         try {
-            // All four arguments are given because the library has two versions of `execute`.
-            YoutubeDL.getInstance().execute(request(videoId, folder), null, false) { percent, _, line ->
+            ytDlp.run(request(videoId, folder)) { percent, line ->
                 onProgress(titleFromOutput(line), percent.takeIf { it >= 0 }?.toInt()?.coerceAtMost(100))
             }
             val file = folder.listFiles().orEmpty().filter { it.extension in setOf("m4a", "opus", "ogg", "mp3") }
                 .maxByOrNull { it.length() } ?: throw IOException("yt-dlp didn't produce an audio file")
             addToMusic(file)
             SavedSong(titleFromFileName(file.name))
-        } catch (e: YoutubeDLException) {
-            Log.w("YtDlpDownloader", "Download failed", e)
-            // An outdated yt-dlp is the usual cause, so look for a new one next time.
-            prefs.edit().remove(LAST_UPDATE).apply()
-            throw e
         } finally {
             folder.deleteRecursively()
         }
@@ -74,18 +55,6 @@ class YtDlpDownloader(private val context: Context) : AudioDownloader {
         addOption("--embed-thumbnail")
         addOption("--convert-thumbnails", "jpg")
         addOption("-o", "${folder.absolutePath}/%(title).150B [%(id)s].%(ext)s")
-    }
-
-    /** YouTube changes often, and yt-dlp only keeps working if it is kept up to date. */
-    private fun updateIfOld() {
-        val age = System.currentTimeMillis() - prefs.getLong(LAST_UPDATE, 0)
-        if (age in 0..TimeUnit.DAYS.toMillis(3)) return
-        try {
-            YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
-            prefs.edit().putLong(LAST_UPDATE, System.currentTimeMillis()).apply()
-        } catch (e: YoutubeDLException) {
-            Log.w("YtDlpDownloader", "Couldn't update yt-dlp, using the current version", e)
-        }
     }
 
     /** The file name of an earlier download of this video, if it is still on the phone. */

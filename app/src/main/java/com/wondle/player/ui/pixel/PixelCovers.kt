@@ -35,13 +35,20 @@ class CoverStore(private val load: (Cover, sizePx: Int) -> Pixels?) {
 
     suspend fun small(cover: Cover, name: String, size: Int): Pixels =
         cachedSmall(cover, name, size) ?: withContext(background) {
-            shrink(read(cover, size * 4) ?: patternCover(name), size, size).also { small.put(Triple(cover, name, size), it) }
+            val picture = read(cover, size * 4)
+            shrink(picture ?: patternCover(name), size, size).also {
+                // A picture from the internet may still come when the connection is back.
+                if (picture != null || cover.videoId == null) small.put(Triple(cover, name, size), it)
+            }
         }
 
     suspend fun big(cover: Cover, name: String): BigCover =
         cachedBig(cover, name) ?: withContext(background) {
-            val source = read(cover, 320) ?: patternCover(name)
-            BigCover(source, CoverColors.of(source)).also { big.put(cover to name, it) }
+            val picture = read(cover, 320)
+            val source = picture ?: patternCover(name)
+            BigCover(source, CoverColors.of(source)).also {
+                if (picture != null || cover.videoId == null) big.put(cover to name, it)
+            }
         }
 
     private fun read(cover: Cover, sizePx: Int): Pixels? = try {

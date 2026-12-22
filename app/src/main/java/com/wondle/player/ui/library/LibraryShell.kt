@@ -5,6 +5,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +17,9 @@ import com.wondle.player.data.db.PlaylistSummary
 import com.wondle.player.data.db.Track
 import com.wondle.player.ui.eq.NameDialog
 import com.wondle.player.ui.player.PlayerUiState
+import com.wondle.player.ui.youtube.OnlineActions
+import com.wondle.player.ui.youtube.YouTubeScreen
+import com.wondle.player.ui.youtube.YouTubeViewModel
 
 private fun tabRoute(tab: LibraryTab) = "tab/${tab.name}"
 
@@ -34,14 +38,16 @@ fun LibraryShell(
     onOpenSettings: () -> Unit,
     onOpenPlayer: () -> Unit = {},
     onTogglePlay: () -> Unit = {},
-    onAdd: (() -> Unit)? = null,
+    youTubeViewModel: YouTubeViewModel? = null, // Null in tests of the library alone
+    onlineActions: OnlineActions = OnlineActions(),
+    downloading: Int = 0,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(arrayListOf(tabRoute(LibraryTab.Songs))) }
     val holder = rememberSaveableStateHolder()
     val route = stack.last()
-    val playingTrackId = playing.current?.cover?.trackId
+    val playingTrackId = playing.current?.cover?.trackId?.takeIf { it >= 0 }
 
     fun open(next: String) {
         if (next != route) stack = ArrayList(stack - next + next)
@@ -68,10 +74,11 @@ fun LibraryShell(
 
     val keys = LibraryKeys(
         // Inside an album or artist, the key of the tab it was opened from stays down.
-        tab = LibraryTab.entries.find { tabRoute(it) == stack.first() }.takeIf { route != "search" },
+        tab = LibraryTab.entries.find { tabRoute(it) == stack.first() }.takeIf { route != "search" && route != "youtube" },
         onTab = { stack = arrayListOf(tabRoute(it)) },
         onSearch = { open("search") },
-        onAdd = onAdd,
+        onYouTube = { open("youtube") },
+        youTube = route == "youtube",
         playing = playing,
         position = position,
         onOpenPlayer = onOpenPlayer,
@@ -125,6 +132,17 @@ fun LibraryShell(
                 val query by viewModel.query.collectAsStateWithLifecycle()
                 val results by viewModel.results.collectAsStateWithLifecycle()
                 SearchScreen(keys, query, { viewModel.query.value = it }, results, playingTrackId, actions, ::back)
+            }
+
+            "youtube" -> if (youTubeViewModel != null) {
+                val query by youTubeViewModel.query.collectAsStateWithLifecycle()
+                val search by youTubeViewModel.search.collectAsStateWithLifecycle()
+                val saved by youTubeViewModel.saved.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { youTubeViewModel.warmUp() }
+                YouTubeScreen(
+                    keys, query, { youTubeViewModel.query.value = it }, youTubeViewModel::search, search, saved, downloading,
+                    actions, onlineActions, ::back,
+                )
             }
         }
     }

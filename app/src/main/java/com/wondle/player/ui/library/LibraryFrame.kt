@@ -61,10 +61,11 @@ enum class LibraryTab(val label: String, val icon: Icon) {
 
 /** What surrounds every list: the keys below the screen and the small player. */
 class LibraryKeys(
-    val tab: LibraryTab? = LibraryTab.Songs, // Null while searching
+    val tab: LibraryTab? = LibraryTab.Songs, // Null on the two search screens
     val onTab: (LibraryTab) -> Unit = {},
     val onSearch: () -> Unit = {},
-    val onAdd: (() -> Unit)? = null, // Null where downloading isn't possible
+    val onYouTube: () -> Unit = {},
+    val youTube: Boolean = false, // On the YouTube screen
     val playing: PlayerUiState = PlayerUiState(),
     val position: () -> Long = { 0 },
     val onOpenPlayer: () -> Unit = {},
@@ -121,8 +122,8 @@ fun LibraryFrame(
                 state = if (selected) "Selected" else null,
             )
         }
-        PixelKey(layout.strip[5], "Find", keys.onSearch, KeyStyle.Cream, icon = Icon.Find, lit = keys.tab == null)
-        if (keys.onAdd != null) PixelKey(layout.strip[6], "Add from YouTube", keys.onAdd, KeyStyle.Cream, icon = Icon.Add)
+        PixelKey(layout.strip[5], "Find", keys.onSearch, KeyStyle.Cream, icon = Icon.Find, lit = keys.tab == null && !keys.youTube)
+        PixelKey(layout.strip[6], "YouTube", keys.onYouTube, KeyStyle.Cream, icon = Icon.Add, lit = keys.youTube)
         if (playing) MiniPlayer(layout, keys)
     }
 }
@@ -137,7 +138,8 @@ private fun MiniPlayer(layout: LibraryLayout, keys: LibraryKeys) {
     val position = rememberPosition(item.mediaId, state.isPlaying, keys.position)
     // Rounded to what the 14 blocks can show, so it is only drawn again when a block changes.
     val fraction = if (state.durationMs > 0) (position * 14f / state.durationMs).roundToInt() / 14f else 0f
-    val ticker by rememberTicker(item.title, PixelFont.Small, layout.mini.width - 30)
+    val title = if (state.isLoading) "Tuning in" else item.title
+    val ticker by rememberTicker(title, PixelFont.Small, layout.mini.width - 30)
     Box(
         Modifier
             .at(unit, layout.mini)
@@ -146,7 +148,7 @@ private fun MiniPlayer(layout: LibraryLayout, keys: LibraryKeys) {
                 remember { MutableInteractionSource() }, null, onClickLabel = "Open player", role = Role.Button,
                 onClick = keys.onOpenPlayer,
             )
-            .pixels(unit) { drawMiniPlayer(colors, cover, item.title, ticker, fraction) },
+            .pixels(unit) { drawMiniPlayer(colors, cover, title, ticker, fraction) },
     )
     PixelKey(
         layout.miniKey, if (state.isPlaying) "Pause" else "Play", keys.onTogglePlay, KeyStyle.Main,

@@ -48,7 +48,7 @@ If something fails, note its number and what you saw. Start with a low volume.
 26. Tap the player's screen > Sleep. Set 10 minutes: the sound fades out over the last 10 seconds, then pauses. Also try End of this song.
 
 ## F. YouTube links
-27. Copy a link in YouTube. In Player, press the arrow key at the right of the library, then **Paste link**. The first one is slow, because it unpacks
+27. Copy a link in YouTube. In Player, press the last key in the library, then **Links** at the top right, then **Paste link**. The first one is slow, because it unpacks
     and updates yt-dlp. The song then appears in Songs by itself, with its cover, and plays with the EQ.
 28. In YouTube: Share > Player. You stay in YouTube, and the song is in the library afterwards.
 29. Start a long video and press **Cancel**. Nothing is left in Songs.
@@ -69,3 +69,13 @@ If something fails, note its number and what you saw. Start with a low volume.
 ## H. The long test
 41. Use all 10 bands, turn the screen off and listen for 30 minutes. There should be no dropouts, stutters or stops.
     If it stops: Settings > Apps > Player > Battery > Unrestricted, and try again.
+
+## I. YouTube
+Needs a connection. The first search is slow, because yt-dlp unpacks and updates itself.
+- Press the last key in the library and search for a song. Results show pictures, channels and lengths.
+- Tap one. The player shows TUNING IN, then it plays. Drag Low, Mid and Hi, and turn the dial.
+- Lock the phone for a whole song. Do it once on Wi-Fi, and once on mobile data.
+- Hold a result > Add to queue, twice. The songs follow each other without a long wait.
+- Press **Keep** in the player. Afterwards the song is in the library, and the result says "On your phone".
+- Turn on airplane mode and tap a result: a clear message, and nothing is skipped. Turn it off and press Play.
+- Close the app with a YouTube song in the queue, and open it again. The song is still there and plays.

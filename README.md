@@ -1,7 +1,7 @@
 # Player
 
-A music player for Android. It plays offline, and only uses the internet to download songs
-from YouTube links that you give it.
+A music player for Android. It plays the songs on your phone offline. It can also search
+YouTube, play songs from there, and save the ones you want to keep.
 
 It looks like an old pocket device, and takes its colors from the cover of the song that is playing.
 
@@ -34,7 +34,8 @@ The Android SDK is in `~\Android\Sdk`, set in `local.properties`.
 | `data/scan` | Reads MediaStore (query only) and works out what changed |
 | `data/db` | Room database: library, playlists, queue, EQ profiles |
 | `data/settings` | Saved settings (DataStore) |
-| `data/download` | YouTube links: the queue, yt-dlp, and saving to `Music/Player` |
+| `data/youtube` | Searching YouTube and finding the sound of a video, with yt-dlp |
+| `data/download` | YouTube links, the download queue, and saving to `Music/Player` |
 | `playback` | The playback service, queue, sleep timer and output detection |
 | `playback/EqAudio.kt` | Connects the equalizer to Media3's audio path |
 | `eq` | EQ settings, profiles, file formats, and the bridge to C++ |
@@ -52,8 +53,9 @@ The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-te
   before custom audio processing. The output of the equalizer is dithered to 16-bit.
 - Bluetooth devices with exactly the same name share their EQ settings.
 - 64-bit (arm64) phones only, and upright only.
-- Downloading needs Android 10 or later. YouTube changes often: if every download fails, try again
-  later, since the app updates yt-dlp itself.
+- Downloading needs Android 10 or later. Playing from YouTube works on every version.
+- Playing from YouTube starts after a few seconds and uses about 1 MB of data per minute.
+- YouTube changes often: if everything from there fails, try again later, since the app updates yt-dlp itself.
 
 GitHub builds and tests every push, also on virtual phones: see `.github/workflows/check.yml` and
 `phone-tests/smoke.py`. What comes next is in [ROADMAP.md](ROADMAP.md).

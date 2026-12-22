@@ -9,6 +9,8 @@ import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.ListenableFuture
 import com.wondle.player.data.loadCoverBitmap
+import com.wondle.player.data.youtube.THUMBNAIL_HOST
+import com.wondle.player.data.youtube.loadThumbnail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
@@ -24,6 +26,7 @@ class CoverBitmapLoader(private val context: Context, private val scope: Corouti
     }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.future(Dispatchers.IO) {
-        loadCoverBitmap(context, uri, 512) ?: throw IOException("No cover art")
+        val bitmap = if (uri.host == THUMBNAIL_HOST) loadThumbnail(uri.pathSegments[1]) else loadCoverBitmap(context, uri, 512)
+        bitmap ?: throw IOException("No cover art")
     }
 }

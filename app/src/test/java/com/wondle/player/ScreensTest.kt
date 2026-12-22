@@ -21,6 +21,7 @@ import com.wondle.player.data.SongSort
 import com.wondle.player.data.SortField
 import com.wondle.player.data.buildFolderTree
 import com.wondle.player.data.download.Download
+import com.wondle.player.data.youtube.OnlineSong
 import com.wondle.player.eq.Tone
 import com.wondle.player.playback.toMediaItem
 import com.wondle.player.playback.toQueueItem
@@ -40,6 +41,7 @@ import com.wondle.player.ui.pixel.BigCover
 import com.wondle.player.ui.pixel.CoverColors
 import com.wondle.player.ui.pixel.DeviceHost
 import com.wondle.player.ui.pixel.patternCover
+import com.wondle.player.ui.player.KeepState
 import com.wondle.player.ui.player.PlayerActions
 import com.wondle.player.ui.player.PlayerScreen
 import com.wondle.player.ui.player.PlayerUiState
@@ -47,6 +49,9 @@ import com.wondle.player.ui.player.QueueScreen
 import com.wondle.player.ui.settings.FoldersScreen
 import com.wondle.player.ui.settings.FoldersUiState
 import com.wondle.player.ui.theme.PlayerTheme
+import com.wondle.player.ui.youtube.OnlineActions
+import com.wondle.player.ui.youtube.YouTubeScreen
+import com.wondle.player.ui.youtube.YouTubeSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -99,7 +104,7 @@ class ScreensTest {
 
     @Test fun `song list, and choosing a sort`() {
         var chosen: SongSort? = null
-        show("songs") { SongsTab(LibraryKeys(onAdd = {}), library, null, SongActions(), { chosen = it }, {}, {}) }
+        show("songs") { SongsTab(LibraryKeys(), library, null, SongActions(), { chosen = it }, {}, {}) }
         node("204 songs").assertIsDisplayed()
         node("May be damaged").assertIsDisplayed()
         node("List options").performClick()
@@ -214,6 +219,46 @@ class ScreensTest {
         node("Waiting: Paper Weather").performClick()
         rule.onNodeWithText("Don't download this").performClick()
         assertEquals("b", cancelled)
+    }
+
+    @Test fun `results from YouTube`() {
+        val results = listOf(
+            OnlineSong("aaaaaaaaaaa", "Paper Weather (Official Video)", "Nour Belkacem", 214_000),
+            OnlineSong("bbbbbbbbbbb", "Everything Blooms", "Kernel", 187_000),
+            OnlineSong("ccccccccccc", "Paper Weather 10 hours", null, 36_000_000),
+        )
+        var played: String? = null
+        var kept: String? = null
+        var local: String? = null
+        show("youtube") {
+            YouTubeScreen(
+                LibraryKeys(tab = null, youTube = true), "paper weather", {}, {}, YouTubeSearch.Results(results),
+                saved = mapOf("bbbbbbbbbbb" to songs[0]), downloading = 1,
+                SongActions(play = { tracks, _ -> local = tracks.single().title }),
+                OnlineActions(play = { played = it.videoId }, keep = { kept = it.videoId }, openDownloads = {}), {},
+            )
+        }
+        node("Paper Weather (Official Video), Nour").performClick()
+        assertEquals("aaaaaaaaaaa", played)
+        node("Everything Blooms, On your phone").performClick()
+        assertEquals("A Case of You", local)
+        node("Paper Weather 10 hours").performTouchInput { longClick() }
+        rule.onNodeWithText("Keep on this phone").performClick()
+        assertEquals("ccccccccccc", kept)
+        node("Saving 1").assertIsDisplayed()
+    }
+
+    @Test fun `keeping a song from YouTube`() {
+        var kept = 0
+        val song = OnlineSong("aaaaaaaaaaa", "Paper Weather", "Nour Belkacem", 214_000).toMediaItem().toQueueItem()
+        show("player_youtube") {
+            PlayerScreen(
+                PlayerUiState(listOf(song), isPlaying = true, isLoading = true, durationMs = 214_000), { 0 }, cover,
+                PlayerActions(keep = { kept++ }), keep = KeepState.NotKept,
+            )
+        }
+        rule.onNodeWithContentDescription("Keep on this phone").performClick()
+        assertEquals(1, kept)
     }
 
     @Test fun albums() {

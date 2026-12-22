@@ -40,9 +40,9 @@ class DownloadQueue(
     private var current: Job? = null
 
     /** False if this video is already waiting. */
-    fun add(videoId: String): Boolean {
+    fun add(videoId: String, title: String? = null): Boolean {
         if (_items.value.any { it.videoId == videoId }) return false
-        _items.update { it + Download(videoId) }
+        _items.update { it + Download(videoId, title) }
         return true
     }
 
