@@ -182,14 +182,14 @@ tap("Songs")
 tap("YouTube")
 find("Search YouTube")
 shell("input text piano")
-shell("input keyevent KEYCODE_ENTER")
+tap("Start the search")
 # YouTube often refuses GitHub's computers. That is not the app's fault, but it must say so clearly.
 answer = ""
 for _ in range(60):
     words = [w for w, _ in nodes()]
     check_alive("while searching YouTube")
     answer = next((w for w in words if w.startswith(("No luck", "Nothing found"))), "")
-    results = [w for w in words if ", " in w and w not in ("Songs, artists, albums",) and not w.startswith(("Playing", "Searching", "Search "))]
+    results = [w for w in words if ", " in w and w not in ("Songs, artists, albums",) and not w.startswith(("Playing", "Searching", "Search ", "Links"))]
     if answer or len(results) > 2:
         break
     time.sleep(3)

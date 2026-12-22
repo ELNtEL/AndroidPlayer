@@ -227,12 +227,13 @@ class ScreensTest {
             OnlineSong("bbbbbbbbbbb", "Everything Blooms", "Kernel", 187_000),
             OnlineSong("ccccccccccc", "Paper Weather 10 hours", null, 36_000_000),
         )
+        var searches = 0
         var played: String? = null
         var kept: String? = null
         var local: String? = null
         show("youtube") {
             YouTubeScreen(
-                LibraryKeys(tab = null, youTube = true), "paper weather", {}, {}, YouTubeSearch.Results(results),
+                LibraryKeys(tab = null, youTube = true), "paper weather", {}, { searches++ }, YouTubeSearch.Results(results),
                 saved = mapOf("bbbbbbbbbbb" to songs[0]), downloading = 1,
                 SongActions(play = { tracks, _ -> local = tracks.single().title }),
                 OnlineActions(play = { played = it.videoId }, keep = { kept = it.videoId }, openDownloads = {}), {},
@@ -246,6 +247,8 @@ class ScreensTest {
         rule.onNodeWithText("Keep on this phone").performClick()
         assertEquals("ccccccccccc", kept)
         node("Saving 1").assertIsDisplayed()
+        node("Start the search").performClick()
+        assertEquals(1, searches)
     }
 
     @Test fun `keeping a song from YouTube`() {

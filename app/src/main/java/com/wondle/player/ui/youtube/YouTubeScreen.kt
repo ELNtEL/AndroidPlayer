@@ -30,8 +30,12 @@ import com.wondle.player.ui.library.SearchField
 import com.wondle.player.ui.library.SongActions
 import com.wondle.player.ui.library.belowField
 import com.wondle.player.ui.pixel.Area
+import com.wondle.player.ui.pixel.KeyStyle
 import com.wondle.player.ui.pixel.LocalGrid
+import com.wondle.player.ui.pixel.PixelKey
 import com.wondle.player.ui.pixel.at
+
+private const val GO_WIDTH = 20
 
 /** What can be done with songs from YouTube. */
 class OnlineActions(
@@ -76,12 +80,16 @@ fun YouTubeScreen(
         onHeaderEnd = actions.openDownloads, onBack = onBack,
     ) { whole ->
         SearchField(
-            query, onQueryChange, Area(whole.x, whole.y, whole.width, FIELD_HEIGHT), Modifier.focusRequester(focus),
+            query, onQueryChange, Area(whole.x, whole.y, whole.width - GO_WIDTH - 2, FIELD_HEIGHT), Modifier.focusRequester(focus),
             label = "Search YouTube", onSearch = ::start,
+        )
+        PixelKey(
+            Area(whole.right - GO_WIDTH - 2, whole.y + 1, GO_WIDTH, FIELD_HEIGHT - 2), "Start the search", ::start,
+            KeyStyle.Main, text = "GO", enabled = query.isNotBlank(),
         )
         val list = belowField(whole)
         when (search) {
-            YouTubeSearch.Idle -> EmptyMessage(list, "Search YouTube", "Type a song or artist, then press search")
+            YouTubeSearch.Idle -> EmptyMessage(list, "Search YouTube", "Type a song or artist, then press Go")
             YouTubeSearch.Searching -> EmptyMessage(list, "Searching", "The first time can take a minute")
             is YouTubeSearch.Failed -> EmptyMessage(list, "No luck", search.reason, listOf("Try again" to ::start))
             is YouTubeSearch.Results -> if (search.songs.isEmpty()) {
