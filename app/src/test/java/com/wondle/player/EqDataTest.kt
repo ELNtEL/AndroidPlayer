@@ -12,6 +12,7 @@ import com.wondle.player.eq.EqRepository
 import com.wondle.player.eq.EqSettings
 import com.wondle.player.eq.EqState
 import com.wondle.player.eq.FilterType
+import com.wondle.player.eq.Tone
 import com.wondle.player.playback.AudioOutput
 import com.wondle.player.playback.SPEAKER
 import com.wondle.player.playback.audioOutputOf
@@ -43,7 +44,7 @@ class EqDataTest {
     @Test fun `profiles survive export and import exactly`() {
         val profiles = BUILT_IN_PROFILES + EqProfile("Mine, \"quoted\" é", custom)
         assertEquals(profiles, EqFiles.import(EqFiles.export(profiles), "x.json").profiles)
-        val state = EqState(custom, enabled = false, levelMatch = true, profileName = null)
+        val state = EqState(custom, enabled = false, levelMatch = true, profileName = null, tone = Tone(2.0, -1.5, 0.5))
         assertEquals(state, EqFiles.stateFromJson(EqFiles.stateToJson(state)))
     }
 

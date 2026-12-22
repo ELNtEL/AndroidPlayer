@@ -1,11 +1,6 @@
 package com.wondle.player.ui.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,11 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wondle.player.data.db.PlaylistSummary
 import com.wondle.player.data.db.Track
 import com.wondle.player.ui.eq.NameDialog
+import com.wondle.player.ui.player.PlayerUiState
 
 private fun tabRoute(tab: LibraryTab) = "tab/${tab.name}"
 
@@ -31,19 +26,22 @@ private fun tabRoute(tab: LibraryTab) = "tab/${tab.name}"
 @Composable
 fun LibraryShell(
     viewModel: LibraryViewModel,
-    playingTrackId: Long?,
+    playing: PlayerUiState,
+    position: () -> Long,
     baseActions: SongActions,
     onRescan: () -> Unit,
     onMessage: (String) -> Unit,
-    miniPlayer: @Composable () -> Unit,
-    onDownload: (() -> Unit)? = null,
-    settings: @Composable (onBack: () -> Unit) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPlayer: () -> Unit = {},
+    onTogglePlay: () -> Unit = {},
+    onAdd: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(arrayListOf(tabRoute(LibraryTab.Songs))) }
     val holder = rememberSaveableStateHolder()
     val route = stack.last()
+    val playingTrackId = playing.current?.cover?.trackId
 
     fun open(next: String) {
         if (next != route) stack = ArrayList(stack - next + next)
@@ -68,69 +66,66 @@ fun LibraryShell(
         )
     }
 
-    if (route == "settings") {
-        settings { back() }
-    } else {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                holder.SaveableStateProvider(route) {
-                    val argument = route.substringAfter('/', "")
-                    when (route.substringBefore('/')) {
-                        "tab" -> when (LibraryTab.valueOf(argument)) {
-                            LibraryTab.Songs -> SongsTab(
-                                state, playingTrackId, actions, viewModel::setSort, onRescan, { open("settings") },
-                                onDownload,
-                            )
-                            LibraryTab.Albums -> AlbumsTab(state.albums) { actions.openAlbum(it.id) }
-                            LibraryTab.Artists -> ArtistsTab(state.artists) { actions.openArtist(it.name) }
-                            LibraryTab.Folders -> FoldersTab(state.folders) { open("folder/${it.path}") }
-                            LibraryTab.Playlists -> PlaylistsTab(
-                                playlists, { open("playlist/$it") }, { naming = emptyList() }, { renaming = it }, { deleting = it },
-                            )
-                        }
+    val keys = LibraryKeys(
+        // Inside an album or artist, the key of the tab it was opened from stays down.
+        tab = LibraryTab.entries.find { tabRoute(it) == stack.first() }.takeIf { route != "search" },
+        onTab = { stack = arrayListOf(tabRoute(it)) },
+        onSearch = { open("search") },
+        onAdd = onAdd,
+        playing = playing,
+        position = position,
+        onOpenPlayer = onOpenPlayer,
+        onTogglePlay = onTogglePlay,
+    )
 
-                        "album" -> state.albums.find { it.id.toString() == argument }
-                            ?.let { AlbumScreen(it, playingTrackId, actions) } ?: Gone(state.loading)
-
-                        "artist" -> {
-                            val name = if ('/' in route) argument else null
-                            state.artists.find { it.name.equals(name, ignoreCase = true) }?.let { artist ->
-                                val albums = remember(artist, state.albums) {
-                                    val ids = artist.tracks.mapTo(HashSet()) { it.albumId }
-                                    state.albums.filter { it.id in ids }.sortedBy { it.year }
-                                }
-                                ArtistScreen(artist, albums, playingTrackId, actions)
-                            } ?: Gone(state.loading)
-                        }
-
-                        "folder" -> state.folders.find { it.path == argument }
-                            ?.let { FolderScreen(it.name, it.tracks, playingTrackId, actions) } ?: Gone(state.loading)
-
-                        "playlist" -> {
-                            val id = argument.toLong()
-                            val tracks by remember(id) { viewModel.playlistTracks(id) }.collectAsStateWithLifecycle(null)
-                            tracks?.let { loaded ->
-                                PlaylistScreen(
-                                    playlists.find { it.playlist.id == id }?.playlist?.name.orEmpty(),
-                                    loaded, playingTrackId, actions, viewModel::removeFromPlaylist,
-                                ) { item, after -> viewModel.moveInPlaylist(id, item, after) }
-                            }
-                        }
-
-                        "search" -> {
-                            val query by viewModel.query.collectAsStateWithLifecycle()
-                            val results by viewModel.results.collectAsStateWithLifecycle()
-                            SearchScreen(query, { viewModel.query.value = it }, results, playingTrackId, actions)
-                        }
-                    }
-                }
+    holder.SaveableStateProvider(route) {
+        val argument = route.substringAfter('/', "")
+        when (route.substringBefore('/')) {
+            "tab" -> when (LibraryTab.valueOf(argument)) {
+                LibraryTab.Songs -> SongsTab(
+                    keys, state, playingTrackId, actions, viewModel::setSort, onRescan, onOpenSettings,
+                )
+                LibraryTab.Albums -> AlbumsTab(keys, state.albums, actions)
+                LibraryTab.Artists -> ArtistsTab(keys, state.artists, actions)
+                LibraryTab.Folders -> FoldersTab(keys, state.folders, actions) { open("folder/${it.path}") }
+                LibraryTab.Playlists -> PlaylistsTab(
+                    keys, playlists, { open("playlist/$it") }, { naming = emptyList() }, { renaming = it }, { deleting = it },
+                )
             }
-            miniPlayer()
-            BottomTabs(
-                selected = LibraryTab.entries.find { tabRoute(it) == route },
-                onSelect = { stack = arrayListOf(tabRoute(it)) },
-                onSearch = { open("search") },
-            )
+
+            "album" -> state.albums.find { it.id.toString() == argument }
+                ?.let { AlbumScreen(keys, it, playingTrackId, actions, ::back) } ?: Gone(keys, state.loading, ::back)
+
+            "artist" -> {
+                val name = if ('/' in route) argument else null
+                state.artists.find { it.name.equals(name, ignoreCase = true) }?.let { artist ->
+                    val albums = remember(artist, state.albums) {
+                        val ids = artist.tracks.mapTo(HashSet()) { it.albumId }
+                        state.albums.filter { it.id in ids }.sortedBy { it.year }
+                    }
+                    ArtistScreen(keys, artist, albums, playingTrackId, actions, ::back)
+                } ?: Gone(keys, state.loading, ::back)
+            }
+
+            "folder" -> state.folders.find { it.path == argument }
+                ?.let { FolderScreen(keys, it.name, it.tracks, playingTrackId, actions, ::back) }
+                ?: Gone(keys, state.loading, ::back)
+
+            "playlist" -> {
+                val id = argument.toLong()
+                val tracks by remember(id) { viewModel.playlistTracks(id) }.collectAsStateWithLifecycle(null)
+                PlaylistScreen(
+                    keys, playlists.find { it.playlist.id == id }?.playlist?.name.orEmpty(),
+                    tracks.orEmpty(), playingTrackId, actions, viewModel::removeFromPlaylist,
+                    { item, after -> viewModel.moveInPlaylist(id, item, after) }, ::back,
+                )
+            }
+
+            "search" -> {
+                val query by viewModel.query.collectAsStateWithLifecycle()
+                val results by viewModel.results.collectAsStateWithLifecycle()
+                SearchScreen(keys, query, { viewModel.query.value = it }, results, playingTrackId, actions, ::back)
+            }
         }
     }
 
@@ -178,6 +173,8 @@ fun LibraryShell(
 }
 
 @Composable
-private fun Gone(loading: Boolean) {
-    if (!loading) EmptyMessage("No longer here", "These songs were deleted, or their folder is turned off.")
+private fun Gone(keys: LibraryKeys, loading: Boolean, onBack: () -> Unit) {
+    LibraryFrame(keys, "Library", onBack = onBack) { list ->
+        if (!loading) EmptyMessage(list, "No longer here", "These songs were deleted, or their folder is turned off")
+    }
 }

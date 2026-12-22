@@ -3,6 +3,8 @@
 A personal Android music player. It plays offline, and only uses the internet to download songs
 from YouTube links that you give it.
 
+It looks like an old pocket device, and takes its colors from the cover of the song that is playing.
+
 ## Build
 Double-click `build-and-install.cmd` to build and install on a connected phone (it does not run the tests). Or by hand:
 ```powershell
@@ -27,6 +29,11 @@ The Android SDK is in `~\Android\Sdk`, set in `local.properties`.
 | `playback/EqAudio.kt` | Connects the equalizer to Media3's audio path |
 | `eq` | EQ settings, profiles, file formats, and the bridge to C++ |
 | `ui` | Compose screens and their ViewModels |
+| `ui/pixel` | The device: drawing with big pixels, letters, colors from covers, keys and layouts |
+
+`ui/pixel/DeviceArt.kt` draws everything into plain arrays of colors, without Android. `PixelUi.kt`
+puts those pictures on the screen and adds touch. Lists, keys and sliders are pictures, so each one
+needs a `contentDescription` for screen readers and tests.
 
 The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-tests`.
 
@@ -34,7 +41,7 @@ The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-te
 - Hi-res files keep their sample rate, but are played with 16-bit resolution: Media3 converts them
   before custom audio processing. The output of the equalizer is dithered to 16-bit.
 - Bluetooth devices with exactly the same name share their EQ settings.
-- 64-bit (arm64) phones only.
+- 64-bit (arm64) phones only, and upright only.
 - Downloading needs Android 10 or later. YouTube changes often: if every download fails, try again
   later, since the app updates yt-dlp itself.
 

@@ -1,36 +1,25 @@
 package com.wondle.player.ui.eq
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,24 +34,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.wondle.player.R
-import com.wondle.player.eq.BUILT_IN_PROFILES
 import com.wondle.player.eq.EqBand
 import com.wondle.player.eq.EqEngine
 import com.wondle.player.eq.EqProfile
 import com.wondle.player.eq.EqSettings
 import com.wondle.player.eq.EqState
-import com.wondle.player.eq.GRAPHIC_FREQUENCIES
 import com.wondle.player.eq.MAX_BANDS
-import com.wondle.player.eq.graphicBands
+import com.wondle.player.ui.pixel.KeyStyle
+import com.wondle.player.ui.pixel.PaperScreen
+import com.wondle.player.ui.pixel.PixelKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -129,10 +115,7 @@ fun EqRoute(viewModel: EqViewModel, engine: EqEngine, outputLabel: String, isPla
             last = now
         }
     }
-    val status = when {
-        processing != null -> "$outputLabel  ·  ${formatNumber(processing!! / 1000.0, 1)} kHz"
-        else -> outputLabel
-    }
+    val rate = processing?.let { "${formatNumber(it / 1000.0, 1)} kHz" }.orEmpty()
 
     val actions = remember(viewModel) {
         EqActions(
@@ -151,161 +134,65 @@ fun EqRoute(viewModel: EqViewModel, engine: EqEngine, outputLabel: String, isPla
             back = onBack,
         )
     }
-    EqScreen(state, profiles, engine.sampleRate, status, rememberSpectrum(engine, isPlaying), actions)
+    var expert by rememberSaveable { mutableStateOf(false) }
+    BackHandler(expert) { expert = false }
+    val spectrum = rememberSpectrum(engine, isPlaying)
+    if (expert) {
+        ExpertEqScreen(state, engine.sampleRate, rate, spectrum, actions) { expert = false }
+    } else {
+        GraphicEqScreen(state, profiles, engine.sampleRate, outputLabel, rate, spectrum, actions) { expert = true }
+    }
 }
 
+/** Every setting of the equalizer: free bands, preamp and loudness. */
 @Composable
-fun EqScreen(
+fun ExpertEqScreen(
     state: EqState,
-    userProfiles: List<EqProfile>,
     sampleRate: Int,
-    status: String,
+    rate: String,
     spectrum: State<FloatArray>,
     actions: EqActions,
+    onBack: () -> Unit,
 ) {
     val settings = state.settings
-    var simple by rememberSaveable { mutableStateOf(settings.isGraphic) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val selectedBand = selected.coerceAtMost(settings.bands.size - 1)
-    var saving by remember { mutableStateOf(false) }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.imePadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).statusBarsPadding()) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp)) {
-                    Text("Equalizer", style = MaterialTheme.typography.displayMedium)
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                ProfileRow(state, userProfiles, actions, onSave = { saving = true })
-                EqGraph(
-                    settings = settings,
-                    enabled = state.enabled,
-                    sampleRate = sampleRate,
-                    selected = if (simple) -1 else selectedBand,
-                    onSelect = {
-                        selected = it
-                        simple = false
-                    },
-                    onBandChange = { i, band -> actions.edit { it.withBand(i) { band } } },
-                    spectrum = spectrum,
-                    modifier = Modifier.fillMaxWidth().height(270.dp).padding(vertical = 8.dp),
-                )
-                Column(
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(simple, { simple = true }, { Text("Simple") })
-                        FilterChip(!simple, { simple = false }, { Text("Parametric") })
-                    }
-                    if (simple) {
-                        SimpleMode(settings, state.enabled, sampleRate, actions)
-                    } else {
-                        ParametricMode(settings, selectedBand, { selected = it }, actions)
-                    }
-                    PreampControls(settings, sampleRate, actions)
-                    SwitchRow(
-                        "Match loudness",
-                        "Makes EQ on and off equally loud, for a fair comparison",
-                        state.levelMatch,
-                        actions.setLevelMatch,
-                    )
-                }
-            }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(actions.back, Modifier.height(48.dp)) {
-                        Icon(painterResource(R.drawable.ic_back), null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Back")
-                    }
-                    // The A/B switch: big, and under the thumb.
-                    Button(
-                        { actions.setEnabled(!state.enabled) },
-                        Modifier.height(52.dp).width(200.dp),
-                        colors = if (state.enabled) {
-                            ButtonDefaults.buttonColors()
-                        } else {
-                            ButtonDefaults.buttonColors(
-                                MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface,
-                            )
-                        },
-                    ) { Text(if (state.enabled) "EQ is on" else "EQ is off") }
-                }
-            }
-        }
-    }
-    if (saving) {
-        val suggested = state.profileName?.takeIf { name -> userProfiles.any { it.name == name } }.orEmpty()
-        NameDialog("Save profile", suggested, "Save", { saving = false }) {
-            saving = false
-            actions.saveAs(it)
-        }
-    }
-}
-
-@Composable
-private fun ProfileRow(state: EqState, userProfiles: List<EqProfile>, actions: EqActions, onSave: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            (userProfiles + BUILT_IN_PROFILES).forEach { profile ->
-                FilterChip(profile.name == state.profileName, { actions.select(profile) }, { Text(profile.name) })
-            }
-        }
-        Box {
-            IconButton({ menu = true }, Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_more), "Profile options", Modifier.size(22.dp))
-            }
-            DropdownMenu(menu, { menu = false }) {
-                @Composable
-                fun item(text: String, onClick: () -> Unit) =
-                    DropdownMenuItem({ Text(text) }, { menu = false; onClick() })
-                item("Save as…", onSave)
-                item("Import AutoEq or JSON…", actions.import)
-                item("Export this curve…") {
-                    actions.export(listOf(EqProfile(state.profileName ?: "Custom", state.settings)))
-                }
-                if (userProfiles.isNotEmpty()) {
-                    item("Export all my profiles…") { actions.export(userProfiles) }
-                }
-                userProfiles.find { it.name == state.profileName }?.let { own ->
-                    item("Delete “${own.name}”") { actions.delete(own.name) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SimpleMode(settings: EqSettings, enabled: Boolean, sampleRate: Int, actions: EqActions) {
-    if (settings.isGraphic) {
-        GraphicSliders(settings.bands, enabled) { i, gain ->
-            actions.edit { it.withBand(i) { band -> band.copy(gainDb = gain) } }
-        }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                "This curve uses custom bands, which the sliders can't show exactly.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    PaperScreen(
+        "EQUALIZER", "Expert", 2, rate,
+        keys = { places ->
+            PixelKey(places[0], "Back to the sliders", onBack, text = "BACK")
+            PixelKey(
+                places[1], "Equalizer", { actions.setEnabled(!state.enabled) }, KeyStyle.Grey,
+                text = if (state.enabled) "EQ ON" else "EQ OFF", lit = state.enabled,
+                state = if (state.enabled) "On" else "Off",
             )
-            Button({
-                val gains = EqEngine.curve(settings, sampleRate, FloatArray(10) { GRAPHIC_FREQUENCIES[it].toFloat() })
-                actions.edit { it.copy(bands = graphicBands(gains.map { g -> tidyGain(g.toDouble()) })) }
-            }) { Text("Convert to sliders") }
+        },
+    ) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+            EqGraph(
+                settings = settings,
+                enabled = state.enabled,
+                sampleRate = sampleRate,
+                selected = selectedBand,
+                onSelect = { selected = it },
+                onBandChange = { i, band -> actions.edit { it.withBand(i) { band } } },
+                spectrum = spectrum,
+                modifier = Modifier.fillMaxWidth().height(210.dp).padding(vertical = 8.dp),
+            )
+            Column(
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ParametricMode(settings, selectedBand, { selected = it }, actions)
+                PreampControls(settings, sampleRate, actions)
+                SwitchRow(
+                    "Match loudness",
+                    "Makes EQ on and off equally loud, for a fair comparison",
+                    state.levelMatch,
+                    actions.setLevelMatch,
+                )
+            }
         }
     }
 }

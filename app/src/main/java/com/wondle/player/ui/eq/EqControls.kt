@@ -1,16 +1,10 @@
 package com.wondle.player.ui.eq
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
@@ -23,27 +17,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wondle.player.eq.EqBand
 import com.wondle.player.eq.FilterType
-import com.wondle.player.eq.GRAPHIC_FREQUENCIES
 import java.util.Locale
 
 fun formatNumber(value: Double, decimals: Int): String {
@@ -105,69 +90,5 @@ fun BandEditor(index: Int, band: EqBand, onChange: (EqBand) -> Unit, onDelete: (
             NumberField("Gain (dB)", band.gainDb, 1, { onChange(band.copy(gainDb = it)) }, Modifier.weight(1f), band.type.hasGain)
             NumberField("Q", band.q, 2, { onChange(band.copy(q = it)) }, Modifier.weight(0.85f))
         }
-    }
-}
-
-/** The simple mode: ten sliders over the same engine. */
-@Composable
-fun GraphicSliders(bands: List<EqBand>, enabled: Boolean, onGainChange: (Int, Double) -> Unit) {
-    Row(Modifier.fillMaxWidth()) {
-        bands.forEachIndexed { i, band ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(formatNumber(band.gainDb, 1), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                VerticalSlider(band.gainDb, enabled, "${formatFrequency(GRAPHIC_FREQUENCIES[i])} hertz") { onGainChange(i, it) }
-                Text(
-                    formatFrequency(GRAPHIC_FREQUENCIES[i]),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun VerticalSlider(gainDb: Double, enabled: Boolean, label: String, onChange: (Double) -> Unit) {
-    val gain by rememberUpdatedState(gainDb)
-    val change by rememberUpdatedState(onChange)
-    val colors = MaterialTheme.colorScheme
-    val accent = if (enabled) colors.primary else colors.outline
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .semantics {
-                contentDescription = label
-                stateDescription = "${formatNumber(gainDb, 1)} decibels"
-                progressBarRangeInfo = ProgressBarRangeInfo(gainDb.toFloat(), -12f..12f, 47)
-                setProgress {
-                    change(tidyGain(it.toDouble()))
-                    true
-                }
-            }
-            .pointerInput(Unit) {
-                val margin = 14.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    // Relative, so touching the track doesn't make the sound jump.
-                    val startGain = gain
-                    verticalDrag(down.id) {
-                        val delta = (down.position.y - it.position.y) / (size.height - 2 * margin) * 24
-                        change(tidyGain((startGain + delta).coerceIn(-12.0, 12.0)))
-                        it.consume()
-                    }
-                }
-            },
-    ) {
-        val margin = 14.dp.toPx()
-        val x = size.width / 2
-        val middle = size.height / 2
-        val y = middle - (gainDb / 12).toFloat() * (middle - margin)
-        drawLine(colors.surfaceVariant, Offset(x, margin), Offset(x, size.height - margin), 4.dp.toPx(), StrokeCap.Round)
-        drawLine(accent, Offset(x, middle), Offset(x, y), 4.dp.toPx(), StrokeCap.Round)
-        val half = minOf(11.dp.toPx(), size.width * 0.42f)
-        drawLine(accent, Offset(x - half, y), Offset(x + half, y), 6.dp.toPx(), StrokeCap.Round)
     }
 }

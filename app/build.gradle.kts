@@ -15,8 +15,8 @@ android {
         applicationId = "com.wondle.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.7.0"
+        versionCode = 5
+        versionName = "0.8.0"
         // 64-bit phones only, which covers nearly everything on Android 8 and later.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -80,7 +80,6 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
-    implementation(libs.coil.compose)
     implementation(libs.coroutines.guava)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

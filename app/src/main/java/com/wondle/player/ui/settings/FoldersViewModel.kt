@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 data class FoldersUiState(
     val folders: List<FolderNode> = emptyList(),
-    val trueBlack: Boolean = false,
+    val darkCase: Boolean = false,
     val scan: ScanState = ScanState.NotScanned,
 )
 
@@ -28,7 +28,7 @@ class FoldersViewModel(library: LibraryRepository, private val settings: Setting
     }.flowOn(Dispatchers.Default)
 
     val state: StateFlow<FoldersUiState> =
-        combine(folders, settings.trueBlack, library.scanState, ::FoldersUiState)
+        combine(folders, settings.darkCase, library.scanState, ::FoldersUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
 
     fun toggle(node: FolderNode) {
@@ -37,7 +37,7 @@ class FoldersViewModel(library: LibraryRepository, private val settings: Setting
         }
     }
 
-    fun setTrueBlack(enabled: Boolean) {
-        viewModelScope.launch { settings.setTrueBlack(enabled) }
+    fun setDarkCase(enabled: Boolean) {
+        viewModelScope.launch { settings.setDarkCase(enabled) }
     }
 }

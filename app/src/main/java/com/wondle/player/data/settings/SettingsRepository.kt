@@ -23,7 +23,7 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("setti
 
 class SettingsRepository(private val store: DataStore<Preferences>) {
     private object Keys {
-        val trueBlack = booleanPreferencesKey("true_black")
+        val darkCase = booleanPreferencesKey("true_black") // Its name in older versions
         val sortField = stringPreferencesKey("sort_field")
         val sortDescending = booleanPreferencesKey("sort_descending")
         val includedFolders = stringSetPreferencesKey("included_folders")
@@ -32,7 +32,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     private val prefs = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
 
-    val trueBlack: Flow<Boolean> = prefs.map { it[Keys.trueBlack] ?: false }.distinctUntilChanged()
+    val darkCase: Flow<Boolean> = prefs.map { it[Keys.darkCase] ?: false }.distinctUntilChanged()
 
     val songSort: Flow<SongSort> = prefs.map { p ->
         SongSort(
@@ -43,8 +43,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     val folderRules: Flow<FolderRules> = prefs.map(::readRules).distinctUntilChanged()
 
-    suspend fun setTrueBlack(enabled: Boolean) {
-        store.edit { it[Keys.trueBlack] = enabled }
+    suspend fun setDarkCase(enabled: Boolean) {
+        store.edit { it[Keys.darkCase] = enabled }
     }
 
     suspend fun setSongSort(sort: SongSort) {

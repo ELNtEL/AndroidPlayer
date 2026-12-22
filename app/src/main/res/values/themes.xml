@@ -1,7 +1,7 @@
 <resources>
     <!-- Only covers the instant before Compose draws. Compose does the real theming. -->
-    <style name="Theme.Player" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Player" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
-    <color name="window_background">#FF12110F</color>
+    <color name="window_background">#FFCBD6D3</color>
 </resources>

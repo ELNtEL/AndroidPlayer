@@ -1,19 +1,10 @@
 package com.wondle.player.ui.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,14 +13,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.wondle.player.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.wondle.player.data.Cover
 import com.wondle.player.data.cover
 import com.wondle.player.data.db.Track
-import com.wondle.player.ui.CoverImage
 import com.wondle.player.ui.formatDuration
+import com.wondle.player.ui.pixel.Icon
+import com.wondle.player.ui.pixel.LocalDevice
+import com.wondle.player.ui.pixel.LocalGrid
+import com.wondle.player.ui.pixel.ROW_COVER
+import com.wondle.player.ui.pixel.ROW_HEIGHT
+import com.wondle.player.ui.pixel.drawRow
+import com.wondle.player.ui.pixel.pixelHeight
+import com.wondle.player.ui.pixel.pixelSize
+import com.wondle.player.ui.pixel.pixels
+import com.wondle.player.ui.pixel.rememberSmallCover
 
 /** What can be done with songs, from any list. */
 class SongActions(
@@ -42,6 +41,68 @@ class SongActions(
     val openArtist: (String?) -> Unit = {},
 )
 
+typealias MenuEntries = List<Pair<String, () -> Unit>>
+
+@Composable
+fun EntryMenu(open: Boolean, onDismiss: () -> Unit, entries: MenuEntries) {
+    DropdownMenu(open, onDismiss) {
+        entries.forEach { (label, action) ->
+            DropdownMenuItem({ Text(label) }, {
+                onDismiss()
+                action()
+            })
+        }
+    }
+}
+
+/** One line in a list. Holding it opens its [menu]. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun EntryRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    menu: MenuEntries = emptyList(),
+    right: String = "",
+    selected: Boolean = false,
+    cover: Cover? = null,
+    coverName: String = title,
+    icon: Icon? = null,
+    number: String? = null,
+    handle: Modifier? = null,
+    lifted: Boolean = false,
+) {
+    val unit = LocalGrid.current.unit
+    val colors = LocalDevice.current
+    val picture = rememberSmallCover(cover, coverName, ROW_COVER)
+    val hasHandle = handle != null
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .pixelHeight(unit, ROW_HEIGHT)
+            .semantics { contentDescription = "$title, $subtitle" }
+            .combinedClickable(
+                onLongClickLabel = if (menu.isEmpty()) null else "More options",
+                onLongClick = if (menu.isEmpty()) null else ({ open = true }),
+                onClick = onClick,
+            )
+            .pixels(unit) {
+                drawRow(colors, title, subtitle, right, selected, picture, icon, number, hasHandle, lifted)
+            },
+    ) {
+        if (handle != null) {
+            Box(
+                handle
+                    .align(Alignment.CenterEnd)
+                    .pixelSize(unit, 20, ROW_HEIGHT)
+                    .semantics { contentDescription = "Drag to move $title" },
+            )
+        }
+        EntryMenu(open, { open = false }, menu)
+    }
+}
+
 @Composable
 fun SongRow(
     track: Track,
@@ -49,71 +110,29 @@ fun SongRow(
     actions: SongActions,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
-    leading: @Composable () -> Unit = {
-        CoverImage(track.cover, track.album ?: track.title, Modifier.size(50.dp))
-    },
-    extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
+    number: String? = null, // Shown instead of the cover
+    handle: Modifier? = null,
+    lifted: Boolean = false,
+    extraMenu: MenuEntries = emptyList(),
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = "Play", onClick = onPlay)
-            .padding(start = 20.dp, end = 22.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        leading()
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                track.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (track.looksDamaged) {
-                    "May be damaged"
-                } else {
-                    listOfNotNull(track.artist ?: "Unknown artist", track.album).joinToString("  ·  ")
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (track.looksDamaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            if (track.durationMs > 0) formatDuration(track.durationMs) else "–:––",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OverflowMenu(
-            "More options for ${track.title}",
-            extraMenu + listOf(
-                "Play next" to { actions.playNext(listOf(track)) },
-                "Add to queue" to { actions.addToQueue(listOf(track)) },
-                "Add to playlist…" to { actions.addToPlaylist(listOf(track)) },
-                "Go to album" to { actions.openAlbum(track.albumId) },
-                "Go to artist" to { actions.openArtist(track.artist) },
-            ),
-        )
-    }
-}
-
-@Composable
-fun OverflowMenu(description: String, entries: List<Pair<String, () -> Unit>>) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton({ open = true }, Modifier.size(width = 36.dp, height = 48.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_more), description, Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(open, { open = false }) {
-            entries.forEach { (label, action) -> DropdownMenuItem({ Text(label) }, { open = false; action() }) }
-        }
-    }
+    EntryRow(
+        track.title,
+        if (track.looksDamaged) "May be damaged" else track.artist ?: "Unknown artist",
+        onPlay,
+        modifier,
+        menu = extraMenu + listOf(
+            "Play next" to { actions.playNext(listOf(track)) },
+            "Add to queue" to { actions.addToQueue(listOf(track)) },
+            "Add to playlist…" to { actions.addToPlaylist(listOf(track)) },
+            "Go to album" to { actions.openAlbum(track.albumId) },
+            "Go to artist" to { actions.openArtist(track.artist) },
+        ),
+        right = if (track.durationMs > 0) formatDuration(track.durationMs) else "-:--",
+        selected = isCurrent,
+        cover = if (number == null) track.cover else null,
+        coverName = track.album ?: track.title,
+        number = number,
+        handle = handle,
+        lifted = lifted,
+    )
 }

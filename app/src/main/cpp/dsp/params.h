@@ -6,7 +6,8 @@
 
 namespace eq {
 
-constexpr int kMaxBands = 10;
+/** Ten bands of the user's curve, then the three tone controls. Matches ENGINE_BANDS in EqModel.kt. */
+constexpr int kMaxBands = 13;
 
 struct Band {
     bool enabled = false;

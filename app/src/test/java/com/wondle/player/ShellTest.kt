@@ -7,12 +7,12 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.material3.Text
+import androidx.compose.ui.test.performTouchInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.wondle.player.data.LibraryRepository
@@ -23,10 +23,14 @@ import com.wondle.player.data.settings.settingsStore
 import com.wondle.player.ui.library.LibraryShell
 import com.wondle.player.ui.library.LibraryViewModel
 import com.wondle.player.ui.library.SongActions
+import com.wondle.player.ui.pixel.DeviceColors
+import com.wondle.player.ui.pixel.DeviceHost
+import com.wondle.player.ui.player.PlayerUiState
 import com.wondle.player.ui.theme.PlayerTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +50,13 @@ class ShellTest {
 
     @After fun close() = db.close()
 
-    private fun waitFor(text: String) = rule.waitUntilAtLeastOneExists(hasText(text), 10_000)
+    /** Lists and keys are pictures, so they are found by the words a screen reader would say. */
+    private fun says(text: String) = hasContentDescription(text, substring = true)
+    private fun tap(text: String) = rule.onNode(says(text)).performClick()
+    private fun key(name: String) = rule.onNodeWithContentDescription(name).performClick()
+    private fun hold(text: String) = rule.onNode(says(text)).performTouchInput { longClick() }
+
+    private fun waitFor(text: String) = rule.waitUntilAtLeastOneExists(says(text), 10_000)
     private fun back() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
@@ -63,10 +73,12 @@ class ShellTest {
         val messages = mutableListOf<String>()
         var played: List<String> = emptyList()
         val actions = SongActions(play = { tracks, i -> played = tracks.map { it.title } + "$i" })
+        var settingsOpened = false
+        val colors = DeviceColors.default()
         rule.setContent {
-            PlayerTheme(false) {
-                LibraryShell(viewModel, null, actions, {}, messages::add, {}) { onBack ->
-                    androidx.compose.material3.TextButton(onBack) { Text("Settings page") }
+            PlayerTheme(colors) {
+                DeviceHost(colors) {
+                    LibraryShell(viewModel, PlayerUiState(), { 0 }, actions, {}, messages::add, { settingsOpened = true })
                 }
             }
         }
@@ -74,56 +86,56 @@ class ShellTest {
 
         // The menu offers a new playlist. Typing its name can't be tested here: a text field inside
         // a dialog never becomes idle under Robolectric, even with the library's own components.
-        rule.onNodeWithContentDescription("More options for Jóga").performClick()
+        hold("Jóga,")
         rule.onNodeWithText("Add to playlist…").performClick()
         rule.onNodeWithText("New playlist…").assertExists()
         rule.onNodeWithText("Cancel").performClick()
         viewModel.createPlaylist("Night", listOf(track(1)))
-        rule.onNodeWithText("Playlists").performClick()
+        key("Playlists")
         waitFor("Night")
         waitFor("1 song")
 
         // The second time, it is offered in the list.
-        rule.onNodeWithText("Songs").performClick()
-        rule.onNodeWithContentDescription("More options for Zoom").performClick()
+        key("Songs")
+        hold("Zoom,")
         rule.onNodeWithText("Add to playlist…").performClick()
         rule.onNodeWithText("Night").performClick()
         assertEquals(listOf("Added to Night"), messages)
-        rule.onNodeWithText("Playlists").performClick()
+        key("Playlists")
         waitFor("2 songs")
-        rule.onNodeWithText("Night").performClick()
-        waitFor("Zoom")
-        rule.onNodeWithText("Zoom").performClick()
+        tap("Night,")
+        waitFor("Zoom,")
+        tap("Zoom,")
         assertEquals(listOf("Jóga", "Zoom", "1"), played)
-        rule.onNodeWithContentDescription("More options for Jóga").performClick()
+        hold("Jóga,")
         rule.onNodeWithText("Remove from playlist").performClick()
-        rule.waitUntilDoesNotExist(hasText("Jóga"), 10_000)
+        rule.waitUntilDoesNotExist(says("Jóga,"), 10_000)
         back()
-        waitFor("New")
+        waitFor("New playlist")
 
         // Album and artist pages, through search.
-        rule.onNodeWithContentDescription("Search").performClick()
+        key("Find")
         rule.onNode(hasSetTextAction()).performTextInput("joga")
-        waitFor("Jóga")
-        rule.onNodeWithContentDescription("More options for Jóga").performClick()
+        waitFor("Jóga,")
+        hold("Jóga,")
         rule.onNodeWithText("Go to artist").performClick()
-        waitFor("Björk")
-        rule.onAllNodesWithText("Homogenic")[0].performClick()
-        rule.waitUntilAtLeastOneExists(hasText("2020", substring = true), 10_000)
+        waitFor("Homogenic,")
+        tap("Homogenic,")
+        waitFor("2020")
         back()
         back()
         rule.onNode(hasSetTextAction()).assertExists() // Search again, with its text.
-        waitFor("joga")
+        rule.waitUntilAtLeastOneExists(hasText("joga"), 10_000)
         back()
         waitFor("Night")
         back()
         waitFor("2 songs")
 
-        rule.onNodeWithContentDescription("Settings").performClick()
-        rule.onNodeWithText("Settings page").performClick()
-        rule.waitUntilAtLeastOneExists(hasContentDescription("Settings"), 10_000)
-        for ((tab, expected) in listOf("Albums" to "Trips", "Artists" to "Ann", "Folders" to "1 folder")) {
-            rule.onNodeWithText(tab).performClick()
+        tap("List options")
+        rule.onNodeWithText("Settings").performClick()
+        assertTrue(settingsOpened)
+        for ((tab, expected) in listOf("Albums" to "Trips", "Artists" to "Ann", "Folders" to "2 songs")) {
+            key(tab)
             waitFor(expected)
         }
     }

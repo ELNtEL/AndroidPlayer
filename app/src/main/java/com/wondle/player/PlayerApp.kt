@@ -10,11 +10,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.room.Room
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import com.wondle.player.data.CoverFetcher
-import com.wondle.player.data.CoverKeyer
 import com.wondle.player.data.LibraryRepository
 import com.wondle.player.data.PlaylistRepository
 import com.wondle.player.data.db.PlayerDatabase
@@ -22,15 +17,21 @@ import com.wondle.player.data.download.DownloadQueue
 import com.wondle.player.data.download.DownloadService
 import com.wondle.player.data.download.YtDlpDownloader
 import com.wondle.player.data.download.describeFailure
+import com.wondle.player.data.loadCoverBitmap
 import com.wondle.player.data.mediaStoreChanges
 import com.wondle.player.data.scan.MediaStoreScanner
 import com.wondle.player.data.settings.SettingsRepository
 import com.wondle.player.data.settings.settingsStore
+import com.wondle.player.data.trackUri
 import com.wondle.player.eq.EqEngine
 import com.wondle.player.eq.EqRepository
 import com.wondle.player.playback.OutputMonitor
 import com.wondle.player.playback.QueueStore
 import com.wondle.player.playback.SleepTimer
+import com.wondle.player.ui.pixel.CoverStore
+import com.wondle.player.ui.pixel.PixelText
+import com.wondle.player.ui.pixel.systemTextMask
+import com.wondle.player.ui.pixel.toPixels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,7 +53,7 @@ fun Context.hasAudioPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
 
 /** Created once per process, before any screen. Holds the objects the whole app shares. */
-class PlayerApp : Application(), SingletonImageLoader.Factory {
+class PlayerApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // `by lazy` builds the value the first time it is used.
@@ -65,6 +66,7 @@ class PlayerApp : Application(), SingletonImageLoader.Factory {
             database.trackDao(), MediaStoreScanner(this), ::hasAudioPermission, database.playlistDao()::fileMoved,
         )
     }
+    val covers = CoverStore { cover, sizePx -> loadCoverBitmap(this, trackUri(cover.trackId), sizePx)?.toPixels() }
     val playlists by lazy { PlaylistRepository(database.playlistDao()) }
 
     val eqEngine by lazy { EqEngine() }
@@ -109,6 +111,7 @@ class PlayerApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        PixelText.fallback = ::systemTextMask
         eq // Load the equalizer before anything can play
         scope.launch {
             for (save in saves) {
@@ -130,12 +133,4 @@ class PlayerApp : Application(), SingletonImageLoader.Factory {
     fun requestRescan() {
         scope.launch { library.rescan() }
     }
-
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
-            .components {
-                add(CoverKeyer())
-                add(CoverFetcher.Factory(this@PlayerApp))
-            }
-            .build()
 }

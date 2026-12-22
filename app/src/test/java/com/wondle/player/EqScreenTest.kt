@@ -27,10 +27,13 @@ import com.wondle.player.eq.EqSettings
 import com.wondle.player.eq.EqState
 import com.wondle.player.eq.FilterType
 import com.wondle.player.ui.eq.EqActions
-import com.wondle.player.ui.eq.EqScreen
+import com.wondle.player.ui.eq.ExpertEqScreen
+import com.wondle.player.ui.eq.GraphicEqScreen
 import com.wondle.player.ui.eq.SPECTRUM_COLUMNS
 import com.wondle.player.ui.eq.fractionToFrequency
 import com.wondle.player.ui.eq.frequencyToFraction
+import com.wondle.player.ui.pixel.DeviceColors
+import com.wondle.player.ui.pixel.DeviceHost
 import com.wondle.player.ui.theme.PlayerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,18 +66,25 @@ class EqScreenTest {
         ),
     )
 
-    private fun show(name: String) {
+    private fun show(name: String, expert: Boolean) {
         val spectrum = mutableStateOf(FloatArray(SPECTRUM_COLUMNS) { -30f - it * 0.35f + 8 * sin(it * 0.6f) })
+        val colors = DeviceColors.default()
+        val actions = EqActions(
+            setEnabled = { state = state.copy(enabled = it) },
+            edit = { state = state.copy(settings = it(state.settings).clamped(), profileName = null) },
+            select = { state = state.copy(settings = it.settings, profileName = it.name) },
+        )
         rule.setContent {
-            PlayerTheme(false) {
-                EqScreen(
-                    state, listOf(EqProfile("HD 600", headphones)), 48_000, "Galaxy Buds  ·  48 kHz", spectrum,
-                    EqActions(
-                        setEnabled = { state = state.copy(enabled = it) },
-                        edit = { state = state.copy(settings = it(state.settings).clamped(), profileName = null) },
-                        select = { state = state.copy(settings = it.settings, profileName = it.name) },
-                    ),
-                )
+            PlayerTheme(colors) {
+                DeviceHost(colors) {
+                    if (expert) {
+                        ExpertEqScreen(state, 48_000, "48 kHz", spectrum, actions) {}
+                    } else {
+                        GraphicEqScreen(
+                            state, listOf(EqProfile("HD 600", headphones)), 48_000, "Galaxy Buds", "48 kHz", spectrum, actions,
+                        ) {}
+                    }
+                }
             }
         }
         capture(name)
@@ -95,26 +105,38 @@ class EqScreenTest {
         assertEquals(632.456, fractionToFrequency(0.5f), 0.01)
     }
 
-    @Test fun `simple mode, presets and bypass`() {
+    @Test fun `sliders, presets and bypass`() {
         state = EqState(BUILT_IN_PROFILES[4].settings, profileName = "Loudness")
-        show("eq_simple")
-        rule.onNodeWithText("Bass").performClick()
+        show("eq", expert = false)
+        rule.onNodeWithContentDescription("Bass").performClick()
         assertEquals("Bass", state.profileName)
-        rule.onNodeWithContentDescription("1k hertz").performScrollTo().performTouchInput {
+        rule.onNodeWithContentDescription("1k band").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -height / 20f)) }
+            up()
+        }
+        assertTrue("${state.settings.bands[5]}", state.settings.bands[5].gainDb in 5.0..9.0)
+        assertTrue(state.settings.isGraphic)
+        rule.onNodeWithContentDescription("Equalizer").performClick()
+        assertFalse(state.enabled)
+    }
+
+    @Test fun `sliders ask before replacing a custom curve`() {
+        state = EqState(headphones, profileName = "HD 600")
+        show("eq_custom_curve", expert = false)
+        rule.onNodeWithContentDescription("1k band").performTouchInput {
             down(center)
             moveBy(Offset(0f, -height / 4f))
             up()
         }
-        assertTrue("${state.settings.bands[5]}", state.settings.bands[5].gainDb in 5.0..7.5)
+        assertEquals(headphones, state.settings)
+        rule.onNodeWithText("Use sliders").performClick()
         assertTrue(state.settings.isGraphic)
-        rule.onNodeWithText("EQ is on").performClick()
-        rule.onNodeWithText("EQ is off").assertIsDisplayed()
-        assertFalse(state.enabled)
     }
 
     @Test fun `dragging and pinching on the graph`() {
         state = EqState(headphones, profileName = "HD 600")
-        show("eq_parametric")
+        show("eq_expert", expert = true)
         graph.performTouchInput {
             // Take band 3 from 1.5 kHz, +4 dB to 3 kHz, -2 dB.
             down(Offset(frequencyToFraction(1_500.0) * width, height * (0.5f - 4f / 30)))
@@ -142,7 +164,7 @@ class EqScreenTest {
 
     @Test fun `typing exact values, adding and deleting bands`() {
         state = EqState(headphones)
-        show("eq_custom")
+        show("eq_typing", expert = true)
         fun field(label: String) = rule.onNode(hasSetTextAction() and hasText(label))
         field("Freq (Hz)").performScrollTo().performTextReplacement("123,4")
         field("Freq (Hz)").performImeAction()
@@ -162,8 +184,5 @@ class EqScreenTest {
         assertEquals(0, state.settings.bands.size)
         rule.onNodeWithText("No bands", substring = true).assertIsDisplayed()
         capture("eq_empty")
-        rule.onNodeWithText("Simple").performScrollTo().performClick()
-        rule.onNodeWithText("Convert to sliders").performScrollTo().performClick()
-        assertTrue(state.settings.isGraphic)
     }
 }

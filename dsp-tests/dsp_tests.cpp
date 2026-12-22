@@ -358,7 +358,7 @@ static void speed() {
     const auto x = noise16(96000 * 2, 3); std::vector<int16_t> y(x.size() + 4096);
     const auto start = std::chrono::steady_clock::now(); for (int i = 0; i < 20; ++i) e->process(x.data(), y.data(), 96000);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    std::printf("  10 bands, 96 kHz stereo: %.0fx real time on this PC\n", 20 / s); CHECK(20 / s > 20, "too slow");
+    std::printf("  All bands, 96 kHz stereo: %.0fx real time on this PC\n", 20 / s); CHECK(20 / s > 20, "too slow");
 }
 
 int main(int argc, char** argv) {

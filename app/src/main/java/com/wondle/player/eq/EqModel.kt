@@ -1,10 +1,15 @@
 package com.wondle.player.eq
 
+/** Bands in a curve. */
 const val MAX_BANDS = 10
+
+/** The curve plus the three tone controls. Matches kMaxBands in params.h. */
+const val ENGINE_BANDS = MAX_BANDS + 3
 val FREQUENCY_RANGE = 20.0..20_000.0
 val GAIN_RANGE = -12.0..12.0
 val Q_RANGE = 0.1..10.0
 val PREAMP_RANGE = -24.0..12.0
+val TONE_RANGE = -6.0..6.0
 
 /** The order must match FilterType in biquad.h. */
 enum class FilterType(val label: String, val short: String, val hasGain: Boolean = true) {
@@ -72,6 +77,19 @@ val BUILT_IN_PROFILES = listOf(
     preset("Loudness", 6.0, 4.5, 2.0, 0.0, -1.0, -1.0, 0.0, 1.5, 3.5, 4.5),
 )
 
+/** The Low, Mid and Hi sliders on the player. They work on top of the curve and never change it. */
+data class Tone(val low: Double = 0.0, val mid: Double = 0.0, val high: Double = 0.0) {
+    fun clamped() = Tone(low.tidy(), mid.tidy(), high.tidy())
+
+    private fun Double.tidy() = orIfNotFinite(0.0).coerceIn(TONE_RANGE)
+
+    fun toBands() = listOf(
+        EqBand(FilterType.LowShelf, 150.0, low, 0.7, enabled = low != 0.0),
+        EqBand(FilterType.Peak, 1_000.0, mid, 0.6, enabled = mid != 0.0),
+        EqBand(FilterType.HighShelf, 5_000.0, high, 0.7, enabled = high != 0.0),
+    )
+}
+
 /** Everything the engine needs, and what is remembered for each audio output. */
 data class EqState(
     val settings: EqSettings = EqSettings(),
@@ -79,15 +97,16 @@ data class EqState(
     val levelMatch: Boolean = false,
     /** Name of the profile these settings came from, or null once edited. */
     val profileName: String? = "Flat",
+    val tone: Tone = Tone(),
 ) {
     /** Layout shared with readParams in eq_jni.cpp. */
     fun toNative(): DoubleArray {
-        val values = DoubleArray(4 + MAX_BANDS * 5)
+        val values = DoubleArray(4 + ENGINE_BANDS * 5)
         values[0] = if (enabled) 1.0 else 0.0
         values[1] = if (settings.autoPreamp) 1.0 else 0.0
         values[2] = if (levelMatch) 1.0 else 0.0
         values[3] = settings.preampDb
-        settings.bands.take(MAX_BANDS).forEachIndexed { i, b ->
+        fun write(i: Int, b: EqBand) {
             val at = 4 + i * 5
             values[at] = if (b.enabled) 1.0 else 0.0
             values[at + 1] = b.type.ordinal.toDouble()
@@ -95,6 +114,8 @@ data class EqState(
             values[at + 3] = b.gainDb
             values[at + 4] = b.q
         }
+        settings.bands.take(MAX_BANDS).forEachIndexed(::write)
+        tone.toBands().forEachIndexed { i, band -> write(MAX_BANDS + i, band) }
         return values
     }
 }
