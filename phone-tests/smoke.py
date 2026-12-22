@@ -106,7 +106,10 @@ if len(sys.argv) > 3:
     time.sleep(3)
 
 print("Making songs")
-shell("mkdir -p /sdcard/Music")
+for _ in range(60):  # The storage appears a little after the phone has started.
+    if "ready" in shell("mkdir -p /sdcard/Music && touch /sdcard/Music/.test && rm /sdcard/Music/.test && echo ready", check=False):
+        break
+    time.sleep(2)
 for i, (title, artist, tone) in enumerate(SONGS):
     name = f"{title.replace(' ', '_')}.mp3"
     subprocess.run(
@@ -203,7 +206,11 @@ elif len(results) > 2:
         if playing():
             break
         time.sleep(2)
-    print("YouTube playback: " + ("it plays" if playing() else "it didn't start"))
+    online = playing()
+    print("YouTube playback: " + ("it plays" if online else "it didn't start"))
+    if not online:
+        log = adb("logcat", "-d", "-v", "brief", "YtDlp:*", "ExoPlayerImplInternal:*", "*:S")
+        print("\n".join(line[:400] for line in log.splitlines()[-40:]))
     check_alive("while playing from YouTube")
     screenshot("10-youtube-playing")
     shell("input keyevent KEYCODE_MEDIA_PAUSE")
@@ -225,7 +232,7 @@ find("Blue Hour*")
 screenshot("12-dark")
 
 print("In the background")
-tap("Play")
+tap("Blue Hour*")
 wait_playing(True)
 shell("input keyevent KEYCODE_HOME")
 time.sleep(10)

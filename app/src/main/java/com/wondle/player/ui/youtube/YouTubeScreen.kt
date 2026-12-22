@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.wondle.player.data.db.Track
 import com.wondle.player.data.youtube.OnlineSong
 import com.wondle.player.ui.formatDuration
@@ -63,7 +63,7 @@ fun YouTubeScreen(
     onBack: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!focusedOnce && search == YouTubeSearch.Idle) focus.requestFocus()
@@ -71,7 +71,7 @@ fun YouTubeScreen(
     }
     fun start() {
         if (query.isBlank()) return
-        focusManager.clearFocus() // Puts the keyboard away
+        keyboard?.hide() // Without giving up the focus: Android 8 would hand it straight back
         onSearch()
     }
     LibraryFrame(
