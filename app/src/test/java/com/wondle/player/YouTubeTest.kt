@@ -44,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.TimeUnit
 
 /** Searching and playing, with a made-up YouTube. */
 @RunWith(RobolectricTestRunner::class)
@@ -196,7 +197,8 @@ class YouTubeTest {
         val end = System.currentTimeMillis() + 20_000
         while (!condition()) {
             assertTrue("Timed out", System.currentTimeMillis() < end)
-            shadowOf(Looper.getMainLooper()).idle()
+            // The player waits for its clock, which only moves when it is told to.
+            shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
             Thread.sleep(5)
         }
     }
