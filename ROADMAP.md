@@ -5,11 +5,11 @@ One milestone at a time. Each one ends with something you can install and use.
 ## M1 (0.8.0): the new design works
 **MVP:** everything the old version did, in the pixel design, on one real phone.
 - [x] It builds, and all automatic tests pass
-- [ ] Installed on El's phone over 0.7.0, with the library still there
+- [x] Installed on El's phone over 0.7.0, with the library still there
 - [ ] One song downloaded from a pasted YouTube link
 - [ ] PHONE-TESTS.md sections A to G pass
 
-## M2 (0.9.0): search and play from YouTube
+## M2 (in 1.0.0): search and play from YouTube
 **MVP:** type a name, tap a result and hear it, with the equalizer, without downloading.
 - [x] Results with picture, title, channel and length, and clear messages when it doesn't work
 - [x] The queue accepts songs that aren't on the phone, also after a restart
@@ -17,7 +17,7 @@ One milestone at a time. Each one ends with something you can install and use.
 - [x] **Keep** saves the song to the library
 - [ ] It works on a real phone, on Wi-Fi and on mobile data
 
-## M3 (0.10.0): it works on other phones
+## M3 (1.0.x): it works on other phones
 **MVP:** someone else can install it and play their music.
 - [x] Every push is tried on virtual phones with Android 8, 10, 13 and 16, in four screen sizes
 - [ ] 30 minutes of background playback on a real Samsung, and on a real Xiaomi or Oppo

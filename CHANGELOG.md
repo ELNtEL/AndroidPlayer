@@ -1,6 +1,8 @@
 # Changes
 
-## 0.9.0
+## 1.0.0
+The first public version.
+
 - Lists are easier to read: finer pixels, names of any length in full, and covers you can recognize
 - The keys and the header move away while you scroll down, and return when you scroll up a little
 - LOUD, a new key in the equalizer: plays music up to 6 dB louder, and boosted bass no longer makes the rest quiet
