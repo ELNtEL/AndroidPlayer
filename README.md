@@ -1,4 +1,4 @@
-# Player
+# PixMedia
 
 A music player for Android. It plays the songs on your phone offline. It can also search
 YouTube, play songs from there, and save the ones you want to keep.
@@ -6,10 +6,10 @@ YouTube, play songs from there, and save the ones you want to keep.
 It looks like an old pocket device, and takes its colors from the cover of the song that is playing.
 
 ## Download
-1. On your phone, open the [latest release](https://github.com/ELNtEL/AndroidPlayer/releases/latest) and download `Player-….apk`.
+1. On your phone, open the [latest release](https://github.com/ELNtEL/AndroidPlayer/releases/latest) and download `PixMedia-….apk`.
    If your phone says that the app is not compatible, take the file that ends in `-32bit.apk` instead.
 2. Open the file. Android asks whether your browser may install apps: allow it, then install.
-3. Open Player and let it read your music.
+3. Open PixMedia and let it read your music.
 
 It needs Android 8 or later. Install newer versions over the old one: your
 playlists and settings stay.
@@ -36,7 +36,7 @@ The Android SDK is in `~\Android\Sdk`, set in `local.properties`.
 | `data/db` | Room database: library, playlists, queue, EQ profiles |
 | `data/settings` | Saved settings (DataStore) |
 | `data/youtube` | Searching YouTube and finding the sound of a video, with yt-dlp |
-| `data/download` | YouTube links, the download queue, and saving to `Music/Player` |
+| `data/download` | YouTube links, the download queue, and saving to `Music/PixMedia` |
 | `playback` | The playback service, queue, sleep timer and output detection |
 | `playback/EqAudio.kt` | Connects the equalizer to Media3's audio path |
 | `eq` | EQ settings, profiles, file formats, and the bridge to C++ |

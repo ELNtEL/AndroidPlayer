@@ -48,9 +48,9 @@ If something fails, note its number and what you saw. Start with a low volume.
 26. Tap the player's screen > Sleep. Set 10 minutes: the sound fades out over the last 10 seconds, then pauses. Also try End of this song.
 
 ## F. YouTube links
-27. Copy a link in YouTube. In Player, press the last key in the library, then **Links** at the top right, then **Paste link**. The first one is slow, because it unpacks
+27. Copy a link in YouTube. In PixMedia, press the last key in the library, then **Links** at the top right, then **Paste link**. The first one is slow, because it unpacks
     and updates yt-dlp. The song then appears in Songs by itself, with its cover, and plays with the EQ.
-28. In YouTube: Share > Player. You stay in YouTube, and the song is in the library afterwards.
+28. In YouTube: Share > PixMedia. You stay in YouTube, and the song is in the library afterwards.
 29. Start a long video and press **Cancel**. Nothing is left in Songs.
 30. Start one, lock the screen, and wait. It finishes.
 31. Download the same link twice. The second time it says it is already on your phone.
@@ -68,7 +68,7 @@ If something fails, note its number and what you saw. Start with a low volume.
 
 ## H. The long test
 41. Use all 10 bands, turn the screen off and listen for 30 minutes. There should be no dropouts, stutters or stops.
-    If it stops: Settings > Apps > Player > Battery > Unrestricted, and try again.
+    If it stops: Settings > Apps > PixMedia > Battery > Unrestricted, and try again.
 
 ## I. Notification and lock screen
 - Play songs with different covers. The notification and lock screen show the pixel cover, also for songs without one.

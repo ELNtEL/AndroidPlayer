@@ -15,7 +15,7 @@ class ShareActivity : Activity() {
         when {
             !app.canDownload -> app.toast("Downloading needs Android 10 or later")
             videoId == null -> app.toast("That isn't a link to a YouTube video")
-            app.download(videoId) -> app.toast("Downloading to Player")
+            app.download(videoId) -> app.toast("Downloading to PixMedia")
             else -> app.toast("Already downloading")
         }
         finish() // Required before onCreate ends, because the theme is NoDisplay.

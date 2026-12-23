@@ -106,7 +106,7 @@ class DownloadService : Service() {
 
     private suspend fun keepingAwake(block: suspend () -> Unit) {
         val lock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Player:download")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PixMedia:download")
         lock.acquire(60 * 60 * 1_000L)
         try {
             block()

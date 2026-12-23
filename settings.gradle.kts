@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Player"
+rootProject.name = "PixMedia"
 include(":app")

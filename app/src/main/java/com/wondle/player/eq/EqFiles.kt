@@ -85,7 +85,7 @@ object EqFiles {
 
     private fun importJson(text: String): Imported = try {
         val json = JSONObject(text)
-        require(json.optString("format") == FORMAT) { "This JSON file isn't an equalizer export from Player" }
+        require(json.optString("format") == FORMAT) { "This JSON file isn't an equalizer export from PixMedia" }
         val profiles = json.getJSONArray("profiles")
         require(profiles.length() > 0) { "The file contains no profiles" }
         Imported(

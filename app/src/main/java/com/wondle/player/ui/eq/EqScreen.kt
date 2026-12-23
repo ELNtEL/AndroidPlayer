@@ -131,7 +131,7 @@ fun EqRoute(viewModel: EqViewModel, engine: EqEngine, outputLabel: String, isPla
             import = { importer.launch(arrayOf("*/*")) },
             export = {
                 toExport = it
-                exporter.launch(if (it.size == 1) "${it.single().name}.json" else "Player EQ profiles.json")
+                exporter.launch(if (it.size == 1) "${it.single().name}.json" else "PixMedia EQ profiles.json")
             },
             back = onBack,
         )

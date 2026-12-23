@@ -35,7 +35,7 @@ if errorlevel 1 (
 if errorlevel 1 (
     echo INSTALL FAILED. The reason is in the lines above.
 ) else (
-    echo INSTALLED. Open Player on your phone.
+    echo INSTALLED. Open PixMedia on your phone.
 )
 
 :end

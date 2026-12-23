@@ -13,7 +13,7 @@ import java.io.File
 import java.io.IOException
 
 /** Songs are saved here, so they stay on the phone if the app is uninstalled. */
-private val MUSIC_FOLDER = "${Environment.DIRECTORY_MUSIC}/Player"
+private val MUSIC_FOLDER = "${Environment.DIRECTORY_MUSIC}/PixMedia"
 
 /**
  * Runs yt-dlp on the phone. It downloads into the app's private cache, and only a finished file is
