@@ -1,5 +1,6 @@
 package com.wondle.player
 
+import com.wondle.player.eq.ENGINE_HEADER
 import com.wondle.player.eq.EqState
 import com.wondle.player.eq.MAX_BANDS
 import com.wondle.player.eq.Tone
@@ -81,7 +82,7 @@ class PixelTest {
     @Test fun `tone sliders work on top of the curve`() {
         val flat = EqState().toNative()
         val toned = EqState(tone = Tone(low = 4.0, mid = 0.0, high = -2.5)).toNative()
-        val first = 4 + MAX_BANDS * 5
+        val first = ENGINE_HEADER + MAX_BANDS * 5
         assertTrue(flat.copyOf(first).contentEquals(toned.copyOf(first))) // The curve itself didn't change
         assertEquals(listOf(1.0, 0.0, 1.0), List(3) { toned[first + it * 5] })
         assertEquals(listOf(4.0, 0.0, -2.5), List(3) { toned[first + it * 5 + 3] })
