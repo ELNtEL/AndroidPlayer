@@ -2,12 +2,17 @@ package com.wondle.player.ui.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.wondle.player.data.Album
 import com.wondle.player.data.Artist
 import com.wondle.player.data.Folder
@@ -28,18 +38,14 @@ import com.wondle.player.data.cover
 import com.wondle.player.data.db.PlaylistSummary
 import com.wondle.player.data.sectionLabel
 import com.wondle.player.ui.countOf
+import com.wondle.player.ui.pixel.CoverPicture
 import com.wondle.player.ui.pixel.Icon
 import com.wondle.player.ui.pixel.LocalDevice
 import com.wondle.player.ui.pixel.LocalGrid
 import com.wondle.player.ui.pixel.TILE_COVER
-import com.wondle.player.ui.pixel.TILE_HEIGHT
 import com.wondle.player.ui.pixel.TILE_WIDTH
-import com.wondle.player.ui.pixel.at
-import com.wondle.player.ui.pixel.drawTile
-import com.wondle.player.ui.pixel.pixelHeight
 import com.wondle.player.ui.pixel.pixelSize
-import com.wondle.player.ui.pixel.pixels
-import com.wondle.player.ui.pixel.rememberSmallCover
+import com.wondle.player.ui.theme.ListText
 
 @Composable
 fun SongsTab(
@@ -64,20 +70,20 @@ fun SongsTab(
         keys, "Songs",
         right = if (state.scan == ScanState.Scanning) "Scanning" else sort.field.label,
         menu = sorting + listOf("Scan again" to onRescan, "Settings" to onOpenSettings),
-    ) { list ->
+    ) { space ->
         val waiting = state.scan == ScanState.Scanning || state.scan == ScanState.NotScanned
         val failed = state.scan == ScanState.Failed
         when {
             state.loading || (state.songs.isEmpty() && state.hiddenCount == 0 && waiting) ->
-                EmptyMessage(list, "Reading", "Looking for your music")
+                EmptyMessage(space.area, "Reading", "Looking for your music")
 
             state.songs.isEmpty() && state.hiddenCount > 0 -> EmptyMessage(
-                list, "Every folder is off", "${countOf(state.hiddenCount, "song")} hidden. Turn a folder on to see its songs.",
+                space.area, "Every folder is off", "${countOf(state.hiddenCount, "song")} hidden. Turn a folder on to see its songs.",
                 listOf("Choose folders" to onOpenSettings),
             )
 
             state.songs.isEmpty() -> EmptyMessage(
-                list,
+                space.area,
                 if (failed) "Couldn't read your music" else "No music found",
                 if (failed) "Android's list of music didn't answer. Try again in a moment."
                 else "Copy songs to your phone, for example into the Music folder.",
@@ -94,7 +100,7 @@ fun SongsTab(
                         listState.scrollToItem(0)
                     }
                 }
-                LazyColumn(Modifier.at(LocalGrid.current.unit, list), listState) {
+                HidingList(space, listState) {
                     item(key = "shuffle") {
                         EntryRow(
                             "Shuffle all",
@@ -106,7 +112,7 @@ fun SongsTab(
                         SongRow(song, song.id == playingTrackId, actions, { actions.play(state.songs, index) })
                     }
                 }
-                FastScroller(list, listState, state.songs.size + 1) { i ->
+                FastScroller(space.area, listState, state.songs.size + 1) { i ->
                     state.songs.getOrNull((i - 1).coerceAtLeast(0))?.let { sectionLabel(it, sort.field) }
                 }
             }
@@ -116,19 +122,19 @@ fun SongsTab(
 
 @Composable
 fun AlbumsTab(keys: LibraryKeys, albums: List<Album>, actions: SongActions) {
-    LibraryFrame(keys, "Albums", countOf(albums.size, "album")) { list ->
+    LibraryFrame(keys, "Albums", countOf(albums.size, "album")) { space ->
         val unit = LocalGrid.current.unit
         val listState = rememberLazyListState()
         val rows = remember(albums) { albums.chunked(3) }
-        LazyColumn(Modifier.at(unit, list), listState) {
+        HidingList(space, listState) {
             items(rows, key = { it.first().id }) { row ->
-                Row(Modifier.pixelHeight(unit, TILE_HEIGHT + 2)) {
-                    Box(Modifier.pixelSize(unit, 2, TILE_HEIGHT))
+                Row {
+                    Box(Modifier.pixelSize(unit, 2, 1))
                     for (album in row) AlbumTile(album, actions)
                 }
             }
         }
-        FastScroller(list, listState, rows.size) { rows.getOrNull(it)?.first()?.title?.first()?.uppercase() }
+        FastScroller(space.area, listState, rows.size) { rows.getOrNull(it)?.first()?.title?.first()?.uppercase() }
     }
 }
 
@@ -136,17 +142,25 @@ fun AlbumsTab(keys: LibraryKeys, albums: List<Album>, actions: SongActions) {
 @Composable
 private fun AlbumTile(album: Album, actions: SongActions) {
     val unit = LocalGrid.current.unit
-    val colors = LocalDevice.current
     val title = album.title ?: "Unknown album"
-    val cover = rememberSmallCover(album.tracks.first().cover, title, TILE_COVER)
+    val width = with(LocalDensity.current) { (TILE_WIDTH * unit).toDp() }
+    val cover = with(LocalDensity.current) { (TILE_COVER * unit).toDp() }
     var open by remember { mutableStateOf(false) }
     Box(
         Modifier
-            .pixelSize(unit, TILE_WIDTH + 1, TILE_HEIGHT + 2)
+            .width(width)
             .semantics { contentDescription = "$title, ${album.artist ?: "unknown artist"}" }
-            .combinedClickable(onLongClickLabel = "More options", onLongClick = { open = true }) { actions.openAlbum(album.id) }
-            .pixels(unit) { drawTile(colors, cover, title) },
-    ) { EntryMenu(open, { open = false }, groupMenu(album.tracks, actions)) }
+            .combinedClickable(onLongClickLabel = "More options", onLongClick = { open = true }) { actions.openAlbum(album.id) },
+    ) {
+        Column(Modifier.clearAndSetSemantics { }.padding(top = 6.dp, bottom = 4.dp), Arrangement.spacedBy(4.dp)) {
+            CoverPicture(album.tracks.first().cover, title, Modifier.size(cover), cover)
+            Text(
+                title, Modifier.width(cover), Color(LocalDevice.current.lcdInk), style = ListText.small,
+                minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        EntryMenu(open, { open = false }, groupMenu(album.tracks, actions))
+    }
 }
 
 @Composable
@@ -170,20 +184,20 @@ fun AlbumRow(album: Album, actions: SongActions) {
 
 @Composable
 fun ArtistsTab(keys: LibraryKeys, artists: List<Artist>, actions: SongActions) {
-    LibraryFrame(keys, "Artists", countOf(artists.size, "artist")) { list ->
+    LibraryFrame(keys, "Artists", countOf(artists.size, "artist")) { space ->
         val listState = rememberLazyListState()
-        LazyColumn(Modifier.at(LocalGrid.current.unit, list), listState) {
+        HidingList(space, listState) {
             items(artists, key = { it.name ?: "\u0000unknown" }) { ArtistRow(it, actions) }
         }
-        FastScroller(list, listState, artists.size) { artists.getOrNull(it)?.name?.first()?.uppercase() }
+        FastScroller(space.area, listState, artists.size) { artists.getOrNull(it)?.name?.first()?.uppercase() }
     }
 }
 
 @Composable
 fun FoldersTab(keys: LibraryKeys, folders: List<Folder>, actions: SongActions, onOpen: (Folder) -> Unit) {
-    LibraryFrame(keys, "Folders", countOf(folders.size, "folder")) { list ->
+    LibraryFrame(keys, "Folders", countOf(folders.size, "folder")) { space ->
         val listState = rememberLazyListState()
-        LazyColumn(Modifier.at(LocalGrid.current.unit, list), listState) {
+        HidingList(space, listState) {
             items(folders, key = { it.path }) { folder ->
                 val parent = folder.path.substringBeforeLast('/').removePrefix("/storage/emulated/0").removePrefix("/storage/")
                 val songs = countOf(folder.tracks.size, "song")
@@ -193,7 +207,7 @@ fun FoldersTab(keys: LibraryKeys, folders: List<Folder>, actions: SongActions, o
                 )
             }
         }
-        FastScroller(list, listState, folders.size) { null }
+        FastScroller(space.area, listState, folders.size) { null }
     }
 }
 
@@ -206,9 +220,9 @@ fun PlaylistsTab(
     onRename: (PlaylistSummary) -> Unit,
     onDelete: (PlaylistSummary) -> Unit,
 ) {
-    LibraryFrame(keys, "Playlists", if (playlists.isEmpty()) "" else "${playlists.size}") { list ->
+    LibraryFrame(keys, "Playlists", if (playlists.isEmpty()) "" else "${playlists.size}") { space ->
         val listState = rememberLazyListState()
-        LazyColumn(Modifier.at(LocalGrid.current.unit, list), listState) {
+        HidingList(space, listState) {
             item(key = "new") { EntryRow("New playlist", "Give it a name, then add songs", onCreate, icon = Icon.Plus) }
             items(playlists, key = { it.playlist.id }) { entry ->
                 EntryRow(
@@ -218,6 +232,6 @@ fun PlaylistsTab(
                 )
             }
         }
-        FastScroller(list, listState, playlists.size + 1) { null }
+        FastScroller(space.area, listState, playlists.size + 1) { null }
     }
 }

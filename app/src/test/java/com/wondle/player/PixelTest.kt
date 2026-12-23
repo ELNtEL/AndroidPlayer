@@ -73,6 +73,12 @@ class PixelTest {
             }
             PlayerLayout(grid).run { check("player", tones + playKeys + bottomKeys + dial + screen) }
             LibraryLayout(grid, true).run { check("library", strip + mini + miniKey + screen) }
+            for (mini in listOf(true, false)) LibraryLayout(grid, mini).run {
+                assertTrue(tallScreen.bottom > screen.bottom && tallScreen.bottom <= grid.bottom)
+                // The end of the screen's frame hides the keys completely.
+                assertEquals(strip[0].bottom, tallScreen.bottom)
+            }
+            PlayerLayout(grid).run { assertTrue("$text", text.height >= 27 && text.bottom < lcd.bottom && text.y > picture.bottom) }
             QueueLayout(grid).run { check("queue", keys + screen) }
             EqLayout(grid).run { check("equalizer", presets + keys + screen) }
             AddLayout(grid).run { check("add", keys + paste + screen) }

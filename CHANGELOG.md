@@ -1,6 +1,8 @@
 # Changes
 
 ## 0.9.0
+- Lists are easier to read: smooth letters, names of any length in full, and sharp covers
+- The keys and the header move away while you scroll down, and return when you scroll up a little
 - LOUD, a new key in the equalizer: plays music up to 6 dB louder, and boosted bass no longer makes the rest quiet
 - Search YouTube: press the last key in the library
 - Play songs from YouTube without downloading them, with the equalizer and in the background

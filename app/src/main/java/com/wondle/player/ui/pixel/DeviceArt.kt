@@ -13,13 +13,10 @@ data class Area(val x: Int, val y: Int, val width: Int, val height: Int) {
 const val CONTENT_WIDTH = 118
 const val KEY_HEIGHT = 16
 const val PLAY_KEY_HEIGHT = 18
-const val ROW_HEIGHT = 17
 const val MENU_ROW_HEIGHT = 16
 const val TILE_WIDTH = 32
-const val TILE_HEIGHT = 43
 const val HEADER_HEIGHT = 12
-const val ROW_COVER = 13
-const val TILE_COVER = 28
+const val TILE_COVER = 30
 const val MINI_HEIGHT = 24
 const val DIAL_SIZE = 48
 const val TONE_HEIGHT = 16
@@ -65,7 +62,10 @@ class PlayerLayout(grid: Grid) {
     val tones = List(3) { Area(grid.left + 54, dial.y + it * TONE_HEIGHT, 64, TONE_HEIGHT) }
     val screen = grid.screenAbove(dial.y)
     val lcd = lcdOf(screen)
-    val picture = Area(lcd.x + 2, lcd.y + 11, 102, (lcd.height - 36).coerceAtLeast(20))
+    val picture = Area(lcd.x + 2, lcd.y + 11, 102, (lcd.height - 42).coerceAtLeast(20))
+
+    /** The song's name and artist, below the picture. */
+    val text = Area(lcd.x + 2, picture.bottom + 2, lcd.width - 4, lcd.bottom - picture.bottom - 3)
 }
 
 class LibraryLayout(grid: Grid, miniPlayer: Boolean) {
@@ -75,8 +75,10 @@ class LibraryLayout(grid: Grid, miniPlayer: Boolean) {
     private val stripY = (if (miniPlayer) miniY - GAP else grid.bottom) - KEY_HEIGHT
     val strip = List(7) { Area(grid.left + it * 17, stripY, 16, KEY_HEIGHT) }
     val screen = grid.screenAbove(stripY)
-    val lcd = lcdOf(screen)
-    val list = Area(lcd.x, lcd.y + HEADER_HEIGHT, lcd.width, lcd.height - HEADER_HEIGHT - 1)
+
+    /** The screen while the keys are hidden. */
+    val tallScreen = Area(screen.x, screen.y, screen.width, (if (miniPlayer) miniY - GAP else grid.bottom) - screen.y)
+    val lcd = lcdOf(tallScreen, label = false)
 }
 
 class QueueLayout(grid: Grid) {
@@ -140,6 +142,23 @@ fun PixelCanvas.drawScreen(c: DeviceColors, at: Area, label: String?, lightOn: B
         rect(at.right - 11, y + 1, 3, 3, if (lightOn) mix(c.main, WHITE, 0.35f) else c.bezel)
         if (lightOn) set(at.right - 11, y + 1, WHITE)
     }
+}
+
+/** The lowest [height] rows of a screen's frame, with a hole where the screen is. */
+fun PixelCanvas.drawFrameEnd(c: DeviceColors, screen: Area, height: Int) {
+    drawScreen(c, Area(0, height - screen.height, screen.width, screen.height), null)
+    clearScreen(c, height)
+}
+
+/** The corners of a screen, which cover those of the list on it. */
+fun PixelCanvas.drawCorners(c: DeviceColors) {
+    rect(0, 0, width, height, c.lcdInk)
+    box(0, 0, width, height + 2, c.lcd)
+    clearScreen(c, height)
+}
+
+private fun PixelCanvas.clearScreen(c: DeviceColors, rows: Int) {
+    for (y in 0 until rows) for (x in 0 until width) if (pixels[x, y] == c.lcd) set(x, y, 0)
 }
 
 fun PixelCanvas.drawHeader(c: DeviceColors, lcd: Area, title: String, right: String = "", back: Boolean = false) {
@@ -271,51 +290,11 @@ fun PixelCanvas.drawBand(c: DeviceColors, position: Float, label: String?, on: B
 
 // ---- Things on the screen
 
-fun PixelCanvas.drawPlayerText(
-    c: DeviceColors, lcd: Area, track: String, eqOn: Boolean, title: String, skip: Int, artist: String, time: String,
-) {
+fun PixelCanvas.drawPlayerTop(c: DeviceColors, lcd: Area, track: String, eqOn: Boolean) {
     text(track, lcd.x + 2, lcd.y + 3, c.lcdInk)
     val eqX = lcd.right - 2
     text(if (eqOn) "EQ" else "EQ OFF", eqX, lcd.y + 3, c.lcdInk, align = Align.End)
     if (eqOn) intArrayOf(2, 4, 3, 5).forEachIndexed { i, h -> rect(eqX - 17 + i * 2, lcd.y + 8 - h, 1, h, c.lcdInk) }
-    text(title, lcd.x + 2, lcd.bottom - 21, c.lcdInk, PixelFont.Big, maxWidth = lcd.width - 4, skip = skip)
-    val timeWidth = PixelText.width(time, PixelFont.Small)
-    text(artist, lcd.x + 2, lcd.bottom - 9, c.lcdInk, maxWidth = lcd.width - timeWidth - 10)
-    text(time, lcd.right - 2, lcd.bottom - 9, c.lcdInk, align = Align.End)
-}
-
-/**
- * A line in a list: picture or icon, two lines of text, and something on the right.
- * [selected] turns the colors around, for the song that is playing.
- */
-fun PixelCanvas.drawRow(
-    c: DeviceColors,
-    title: String,
-    subtitle: String,
-    right: String = "",
-    selected: Boolean = false,
-    cover: Pixels? = null,
-    icon: Icon? = null,
-    number: String? = null,
-    handle: Boolean = false,
-    lifted: Boolean = false,
-    barWidth: Int = 6,
-) {
-    val end = width - barWidth
-    val front = if (selected) c.lcd else c.lcdInk
-    if (selected) rect(1, 0, end - 2, height, c.lcdInk) else if (lifted) rect(1, 0, end - 2, height, c.lcdDim)
-    when {
-        cover != null -> image(cover, 4, 2, c.lcdInk)
-        icon != null -> icon(icon, 7, 5, front)
-        number != null -> text(number, 11, 6, front, align = Align.Center)
-    }
-    val reserved = if (handle) 10 else if (selected) 9 else 3
-    text(title, 20, 2, front, PixelFont.Big, maxWidth = end - 20 - reserved)
-    val rightWidth = if (right.isEmpty()) 0 else PixelText.width(right, PixelFont.Small) + 4
-    val rightEnd = end - if (handle) 10 else 3
-    text(subtitle, 20, 10, front, maxWidth = rightEnd - 20 - rightWidth)
-    text(right, rightEnd, 10, front, align = Align.End)
-    if (handle) icon(Icon.Drag, end - 8, 6, front) else if (selected) icon(Icon.Play, end - 7, 2, front)
 }
 
 /** One line with a value on the right, for the menu on the player. */
@@ -325,23 +304,6 @@ fun PixelCanvas.drawMenuRow(c: DeviceColors, label: String, value: String, down:
     text(label, 6, (height - 7) / 2, front, PixelFont.Big, maxWidth = width - 40)
     text(value, width - 6, (height - 5) / 2, front, align = Align.End)
     for (x in 4 until width - 4 step 2) set(x, height - 1, c.lcdDim)
-}
-
-fun PixelCanvas.drawTile(c: DeviceColors, cover: Pixels?, title: String) {
-    rect(1, 1, TILE_COVER + 2, TILE_COVER + 2, c.lcdInk)
-    if (cover != null) image(cover, 2, 2) else rect(2, 2, TILE_COVER, TILE_COVER, c.lcdDim)
-    text(title, 2, TILE_COVER + 6, c.lcdInk, maxWidth = TILE_WIDTH - 3)
-}
-
-/** The current song at the top of the queue. */
-fun PixelCanvas.drawQueueTop(c: DeviceColors, lcd: Area, cover: Pixels?, title: String, artist: String, left: String) {
-    val y = lcd.y + HEADER_HEIGHT + 3
-    if (cover != null) image(cover, lcd.x + 4, y, c.lcdInk)
-    text("NOW PLAYING", lcd.x + 31, y, c.lcdInk)
-    text(title, lcd.x + 31, y + 7, c.lcdInk, PixelFont.Big, maxWidth = lcd.width - 34)
-    text(left, lcd.right - 4, y + 17, c.lcdInk, align = Align.End)
-    text(artist, lcd.x + 31, y + 17, c.lcdInk, maxWidth = lcd.width - 40 - PixelText.width(left, PixelFont.Small))
-    dottedLine(c, lcd, y + 26)
 }
 
 fun PixelCanvas.dottedLine(c: DeviceColors, lcd: Area, y: Int) {
@@ -398,10 +360,8 @@ fun PixelCanvas.drawBlocks(c: DeviceColors, x: Int, y: Int, count: Int, size: In
     for (i in 0 until count) rect(x + i * (size + 1), y, size, minOf(size, 4), if (i < fraction * count) c.lcdInk else c.lcdDim)
 }
 
-fun PixelCanvas.drawMiniPlayer(c: DeviceColors, cover: Pixels?, title: String, skip: Int, fraction: Float) {
+fun PixelCanvas.drawMiniPlayer(c: DeviceColors, fraction: Float) {
     drawScreen(c, Area(0, 0, width, height), null)
-    if (cover != null) image(cover, 8, 7, c.lcdInk)
-    text(title, 22, 7, c.lcdInk, maxWidth = width - 30, skip = skip)
     drawBlocks(c, 22, 13, 14, 4, fraction)
 }
 

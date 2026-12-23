@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -35,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.delay
 import kotlin.math.ceil
 
 /** The colors taken from the current cover. */
@@ -102,14 +99,15 @@ fun DeviceHost(colors: DeviceColors, content: @Composable () -> Unit) {
 }
 
 /**
- * The case with its screen. [paint] draws on the screen, [content] is placed on top of it, and thin
- * lines over everything on the screen make it look like an old display.
+ * The case with its screen. [paint] draws on the screen, and [content] is placed on top of it. Thin
+ * lines over [lines] make it look like an old display. Lists go without, as those lines make names hard to read.
  */
 @Composable
 fun DeviceScreen(
     screen: Area,
-    label: String,
+    label: String?,
     lightOn: Boolean = true,
+    lines: Area? = lcdOf(screen, label != null),
     paint: PixelCanvas.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -126,7 +124,7 @@ fun DeviceScreen(
             },
     ) {
         content()
-        Box(Modifier.at(grid.unit, lcdOf(screen)).scanlines(grid.unit))
+        if (lines != null) Box(Modifier.at(grid.unit, lines).scanlines(grid.unit))
     }
 }
 
@@ -184,21 +182,3 @@ fun PixelKey(
     font: PixelFont = PixelFont.Small,
     state: String? = null,
 ) = KeyBox(label, onClick, Modifier.at(LocalGrid.current.unit, at), style, text, icon, lit, enabled, font, state)
-
-/** How far a text that is too long has moved to the left. It waits, runs through once, and waits again. */
-@Composable
-fun rememberTicker(text: String, font: PixelFont, room: Int, running: Boolean = true): State<Int> =
-    produceState(0, text, font, room, running) {
-        value = 0
-        val width = PixelText.width(text, font)
-        if (!running || width <= room) return@produceState
-        while (true) {
-            delay(2_500)
-            while (value < width - room + 4) {
-                delay(70)
-                value++
-            }
-            delay(2_000)
-            value = 0
-        }
-    }

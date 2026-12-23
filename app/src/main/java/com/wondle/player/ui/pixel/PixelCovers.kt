@@ -5,10 +5,22 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.wondle.player.data.Cover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,27 +31,30 @@ import kotlin.math.ceil
 class BigCover(val source: Pixels, val colors: CoverColors)
 
 /**
- * Loads covers and keeps small pixel versions of them. [load] runs in the background and returns
+ * Loads covers and keeps the ones that were shown last. [load] runs in the background and returns
  * null, or throws, for music without a cover. Such music gets a picture made from its name.
  */
 class CoverStore(private val load: (Cover, sizePx: Int) -> Pixels?) {
-    private val small = LruCache<Triple<Cover, String, Int>, Pixels>(400)
+    private val pictures = object : LruCache<Triple<Cover, String, Int>, ImageBitmap>(24 * 1024) {
+        override fun sizeOf(key: Triple<Cover, String, Int>, value: ImageBitmap) = 1 + value.width * value.height / 256 // KB
+    }
     private val big = LruCache<Pair<Cover, String>, BigCover>(6)
 
     // Reading many files at once would only make them wait for each other.
     private val background = Dispatchers.IO.limitedParallelism(3)
 
-    fun cachedSmall(cover: Cover, name: String, size: Int): Pixels? = small.get(Triple(cover, name, size))
+    fun cachedPicture(cover: Cover, name: String, sizePx: Int): ImageBitmap? = pictures.get(Triple(cover, name, sizePx))
 
     fun cachedBig(cover: Cover, name: String): BigCover? = big.get(cover to name)
 
-    suspend fun small(cover: Cover, name: String, size: Int): Pixels =
-        cachedSmall(cover, name, size) ?: withContext(background) {
-            val picture = read(cover, size * 4)
-            shrink(picture ?: patternCover(name), size, size).also {
-                // A picture from the internet may still come when the connection is back.
-                if (picture != null || cover.videoId == null) small.put(Triple(cover, name, size), it)
-            }
+    /** The cover as it is, for lists. */
+    suspend fun picture(cover: Cover, name: String, sizePx: Int): ImageBitmap =
+        cachedPicture(cover, name, sizePx) ?: withContext(background) {
+            val picture = read(cover, sizePx)
+            // Made larger first, then shrunk, so its edges are smooth.
+            val shown = (picture ?: shrink(patternCover(name, sizePx * 2), sizePx, sizePx)).toBitmap(1).asImageBitmap()
+            shown.prepareToDraw() // Moves it to the graphics memory now, not in the middle of scrolling.
+            shown.also { if (picture != null || cover.videoId == null) pictures.put(Triple(cover, name, sizePx), it) }
         }
 
     suspend fun big(cover: Cover, name: String): BigCover =
@@ -64,12 +79,21 @@ class CoverStore(private val load: (Cover, sizePx: Int) -> Pixels?) {
 val LocalCovers = staticCompositionLocalOf { CoverStore { _, _ -> null } }
 
 @Composable
-fun rememberSmallCover(cover: Cover?, name: String, size: Int): Pixels? {
+fun rememberPicture(cover: Cover?, name: String, sizePx: Int): ImageBitmap? {
     val store = LocalCovers.current
-    val pixels by produceState(cover?.let { store.cachedSmall(it, name, size) }, store, cover, name, size) {
-        value = cover?.let { store.small(it, name, size) }
+    val picture by produceState(cover?.let { store.cachedPicture(it, name, sizePx) }, store, cover, name, sizePx) {
+        value = cover?.let { store.picture(it, name, sizePx) }
     }
-    return pixels
+    return picture
+}
+
+/** A sharp cover that fills its place. */
+@Composable
+fun CoverPicture(cover: Cover?, name: String, modifier: Modifier, size: Dp = 48.dp) {
+    val picture = rememberPicture(cover, name, with(LocalDensity.current) { size.roundToPx() })
+    Box(modifier.background(Color(LocalDevice.current.lcdDim))) {
+        if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
 }
 
 /** Keeps showing the last cover until the next one is ready, so the device doesn't flash. */

@@ -192,7 +192,7 @@ fun LibraryShell(
 
 @Composable
 private fun Gone(keys: LibraryKeys, loading: Boolean, onBack: () -> Unit) {
-    LibraryFrame(keys, "Library", onBack = onBack) { list ->
-        if (!loading) EmptyMessage(list, "No longer here", "These songs were deleted, or their folder is turned off")
+    LibraryFrame(keys, "Library", onBack = onBack) { space ->
+        if (!loading) EmptyMessage(space.area, "No longer here", "These songs were deleted, or their folder is turned off")
     }
 }

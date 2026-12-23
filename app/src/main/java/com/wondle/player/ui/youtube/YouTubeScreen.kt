@@ -1,7 +1,6 @@
 package com.wondle.player.ui.youtube
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -23,17 +22,16 @@ import com.wondle.player.ui.library.EmptyMessage
 import com.wondle.player.ui.library.EntryRow
 import com.wondle.player.ui.library.FIELD_HEIGHT
 import com.wondle.player.ui.library.FastScroller
+import com.wondle.player.ui.library.HidingList
 import com.wondle.player.ui.library.LibraryFrame
 import com.wondle.player.ui.library.LibraryKeys
+import com.wondle.player.ui.library.ListSpace
 import com.wondle.player.ui.library.MenuEntries
 import com.wondle.player.ui.library.SearchField
 import com.wondle.player.ui.library.SongActions
-import com.wondle.player.ui.library.belowField
 import com.wondle.player.ui.pixel.Area
 import com.wondle.player.ui.pixel.KeyStyle
-import com.wondle.player.ui.pixel.LocalGrid
 import com.wondle.player.ui.pixel.PixelKey
-import com.wondle.player.ui.pixel.at
 
 private const val GO_WIDTH = 20
 
@@ -78,24 +76,25 @@ fun YouTubeScreen(
         keys, "YouTube",
         right = if (actions.openDownloads == null) "" else if (downloading > 0) "Saving $downloading" else "Links",
         onHeaderEnd = actions.openDownloads, onBack = onBack,
-    ) { whole ->
-        SearchField(
-            query, onQueryChange, Area(whole.x, whole.y, whole.width - GO_WIDTH - 2, FIELD_HEIGHT), Modifier.focusRequester(focus),
-            label = "Search YouTube", onSearch = ::start,
-        )
-        PixelKey(
-            Area(whole.right - GO_WIDTH - 2, whole.y + 1, GO_WIDTH, FIELD_HEIGHT - 2), "Start the search", ::start,
-            KeyStyle.Main, text = "GO", enabled = query.isNotBlank(),
-        )
-        val list = belowField(whole)
+        field = { at ->
+            SearchField(
+                query, onQueryChange, Area(at.x, at.y, at.width - GO_WIDTH - 2, FIELD_HEIGHT), Modifier.focusRequester(focus),
+                label = "Search YouTube", onSearch = ::start,
+            )
+            PixelKey(
+                Area(at.right - GO_WIDTH - 2, at.y + 1, GO_WIDTH, FIELD_HEIGHT - 2), "Start the search", ::start,
+                KeyStyle.Main, text = "GO", enabled = query.isNotBlank(),
+            )
+        },
+    ) { space ->
         when (search) {
-            YouTubeSearch.Idle -> EmptyMessage(list, "Search YouTube", "Type a song or artist, then press Go")
-            YouTubeSearch.Searching -> EmptyMessage(list, "Searching", "The first time can take a minute")
-            is YouTubeSearch.Failed -> EmptyMessage(list, "No luck", search.reason, listOf("Try again" to ::start))
+            YouTubeSearch.Idle -> EmptyMessage(space.area, "Search YouTube", "Type a song or artist, then press Go")
+            YouTubeSearch.Searching -> EmptyMessage(space.area, "Searching", "The first time can take a minute")
+            is YouTubeSearch.Failed -> EmptyMessage(space.area, "No luck", search.reason, listOf("Try again" to ::start))
             is YouTubeSearch.Results -> if (search.songs.isEmpty()) {
-                EmptyMessage(list, "Nothing found", "Try other words")
+                EmptyMessage(space.area, "Nothing found", "Try other words")
             } else {
-                Results(list, search.songs, keys, saved, songs, actions)
+                Results(space, search.songs, keys, saved, songs, actions)
             }
         }
     }
@@ -103,7 +102,7 @@ fun YouTubeScreen(
 
 @Composable
 private fun BoxScope.Results(
-    list: Area,
+    space: ListSpace,
     results: List<OnlineSong>,
     keys: LibraryKeys,
     saved: Map<String, Track>,
@@ -113,7 +112,7 @@ private fun BoxScope.Results(
     // A new search starts at the top.
     val listState = key(results) { rememberLazyListState() }
     val current = keys.playing.current?.cover
-    LazyColumn(Modifier.at(LocalGrid.current.unit, list), listState) {
+    HidingList(space, listState) {
         items(results, key = { it.videoId }) { song ->
             val track = saved[song.videoId]
             val channel = song.channel ?: "YouTube"
@@ -135,9 +134,9 @@ private fun BoxScope.Results(
                 { if (track != null) songs.play(listOf(track), 0) else actions.play(song) },
                 menu = menu, right = formatDuration(song.durationMs),
                 selected = current != null && (current.videoId == song.videoId || current.trackId == track?.id),
-                cover = song.cover,
+                cover = song.cover, wide = true,
             )
         }
     }
-    FastScroller(list, listState, results.size) { null }
+    FastScroller(space.area, listState, results.size) { null }
 }

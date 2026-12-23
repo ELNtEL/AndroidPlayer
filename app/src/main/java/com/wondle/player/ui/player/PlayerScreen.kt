@@ -8,10 +8,13 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,17 +27,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.wondle.player.eq.TONE_RANGE
 import com.wondle.player.eq.Tone
@@ -49,7 +56,6 @@ import com.wondle.player.ui.pixel.KeyStyle
 import com.wondle.player.ui.pixel.LocalDevice
 import com.wondle.player.ui.pixel.LocalGrid
 import com.wondle.player.ui.pixel.MENU_ROW_HEIGHT
-import com.wondle.player.ui.pixel.PixelFont
 import com.wondle.player.ui.pixel.PixelKey
 import com.wondle.player.ui.pixel.PlayerLayout
 import com.wondle.player.ui.pixel.TONE_TRACK_WIDTH
@@ -57,16 +63,16 @@ import com.wondle.player.ui.pixel.at
 import com.wondle.player.ui.pixel.drawDial
 import com.wondle.player.ui.pixel.drawHeader
 import com.wondle.player.ui.pixel.drawMenuRow
-import com.wondle.player.ui.pixel.drawPlayerText
+import com.wondle.player.ui.pixel.drawPlayerTop
 import com.wondle.player.ui.pixel.drawTone
 import com.wondle.player.ui.pixel.pixelHeight
 import com.wondle.player.ui.pixel.pixels
-import com.wondle.player.ui.pixel.rememberTicker
-import kotlinx.coroutines.delay
+import com.wondle.player.ui.theme.ListText
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 class PlayerActions(
     val togglePlay: () -> Unit = {},
@@ -141,7 +147,6 @@ fun PlayerScreen(
     val picture = remember(cover, layout) {
         cover?.let { it.colors.pixelate(it.source, layout.picture.width, layout.picture.height) }
     }
-    val ticker by rememberTicker(item.title, PixelFont.Big, layout.lcd.width - 4, running = menu == null)
 
     DeviceScreen(
         layout.screen,
@@ -149,18 +154,24 @@ fun PlayerScreen(
         lightOn = state.isPlaying,
         paint = {
             if (menu == null) {
-                drawPlayerText(
-                    colors, layout.lcd, if (state.isLoading) "TUNING IN" else "TRACK ${state.index + 1}/${state.queue.size}", eqOn,
-                    item.title, ticker, item.artist ?: "UNKNOWN ARTIST", time,
-                )
+                drawPlayerTop(colors, layout.lcd, if (state.isLoading) "TUNING IN" else "TRACK ${state.index + 1}/${state.queue.size}", eqOn)
                 val at = layout.picture
                 if (picture != null) image(picture, at.x, at.y, colors.lcdInk) else rect(at.x, at.y, at.width, at.height, colors.lcdDim)
             } else {
                 drawHeader(colors, layout.lcd, if (menu == Menu.Main) "MENU" else "SLEEP TIMER", back = true)
             }
         },
+        lines = Area(layout.lcd.x, layout.lcd.y, layout.lcd.width, layout.picture.bottom + 1 - layout.lcd.y),
     ) {
         if (menu == null) {
+            val ink = Color(colors.lcdInk)
+            Column(Modifier.at(grid.unit, layout.text).clearAndSetSemantics { }, Arrangement.Center) {
+                Text(item.title, Modifier.weight(1f, fill = false), ink, style = ListText.large, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(item.artist ?: "Unknown artist", Modifier.weight(1f), ink, style = ListText.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(time, color = ink, style = ListText.detail, maxLines = 1)
+                }
+            }
             val close by rememberUpdatedState(actions.close)
             Box(
                 Modifier

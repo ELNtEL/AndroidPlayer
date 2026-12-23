@@ -4,15 +4,21 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import com.wondle.player.data.FolderNode
 import com.wondle.player.data.FolderRules
 import com.wondle.player.data.LibraryIndex
@@ -110,6 +116,30 @@ class ScreensTest {
         node("List options").performClick()
         rule.onNodeWithText("Sort by date added").performClick()
         assertEquals(SongSort(SortField.DateAdded, descending = true), chosen)
+    }
+
+    @Test fun `keys leave while scrolling down and return when scrolling up a little`() {
+        show("songs_top") { SongsTab(LibraryKeys(playing = playing), library, null, SongActions(), {}, {}, {}) }
+        val list = rule.onNode(hasScrollToIndexAction())
+        val key = rule.onNodeWithContentDescription("Albums")
+        val header = rule.onNodeWithContentDescription("List options")
+        list.performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
+        capture("songs_scrolled")
+        key.assertIsNotDisplayed()
+        node("Playing: Écho").assertIsDisplayed()
+        // Slowly, so that it doesn't fly back to the start.
+        list.performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.5f, durationMillis = 1_500) }
+        capture("songs_scrolled_back")
+        key.assertIsDisplayed()
+        header.assertIsDisplayed()
+        assertTrue(list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0)
+
+        // Jumping to the start isn't scrolling, but brings them back too.
+        list.performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
+        key.assertIsNotDisplayed()
+        list.performScrollToIndex(0)
+        key.assertIsDisplayed()
+        node("Shuffle all").assertIsDisplayed()
     }
 
     @Test fun `empty library`() {

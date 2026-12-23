@@ -1,5 +1,7 @@
 package com.wondle.player.ui.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -9,7 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -20,12 +25,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.wondle.player.ui.pixel.Align
 import com.wondle.player.ui.pixel.Area
+import com.wondle.player.ui.pixel.CoverPicture
 import com.wondle.player.ui.pixel.DeviceScreen
 import com.wondle.player.ui.pixel.HEADER_HEIGHT
 import com.wondle.player.ui.pixel.Icon
@@ -39,17 +50,18 @@ import com.wondle.player.ui.pixel.PixelFont
 import com.wondle.player.ui.pixel.PixelKey
 import com.wondle.player.ui.pixel.PixelText
 import com.wondle.player.ui.pixel.at
+import com.wondle.player.ui.pixel.drawCorners
+import com.wondle.player.ui.pixel.drawFrameEnd
 import com.wondle.player.ui.pixel.drawHeader
 import com.wondle.player.ui.pixel.drawMiniPlayer
 import com.wondle.player.ui.pixel.pixelHeight
 import com.wondle.player.ui.pixel.pixelSize
 import com.wondle.player.ui.pixel.pixels
-import com.wondle.player.ui.pixel.rememberSmallCover
-import com.wondle.player.ui.pixel.rememberTicker
 import com.wondle.player.ui.player.PlayerUiState
 import com.wondle.player.ui.player.rememberPosition
-import kotlinx.coroutines.launch
+import com.wondle.player.ui.theme.ListText
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class LibraryTab(val label: String, val icon: Icon) {
     Songs("Songs", Icon.Songs),
@@ -72,7 +84,12 @@ class LibraryKeys(
     val onTogglePlay: () -> Unit = {},
 )
 
-/** The [right] end of the header opens the [menu], or does [onHeaderEnd] if there is one. */
+private const val FRAME_END = 8
+
+/**
+ * The [right] end of the header opens the [menu], or does [onHeaderEnd] if there is one. A [field]
+ * gets the space below the header. Both move away with the keys while a list scrolls down.
+ */
 @Composable
 fun LibraryFrame(
     keys: LibraryKeys,
@@ -81,65 +98,111 @@ fun LibraryFrame(
     menu: MenuEntries = emptyList(),
     onHeaderEnd: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
-    content: @Composable BoxScope.(list: Area) -> Unit,
+    field: (@Composable BoxScope.(Area) -> Unit)? = null,
+    content: @Composable BoxScope.(ListSpace) -> Unit,
 ) {
     val grid = LocalGrid.current
+    val unit = grid.unit
     val colors = LocalDevice.current
     val playing = keys.playing.current != null
     val layout = remember(grid, playing) { LibraryLayout(grid, playing) }
     val lcd = layout.lcd
     val hasBack = onBack != null
-    DeviceScreen(
-        layout.screen, "LIBRARY",
-        lightOn = keys.playing.isPlaying,
-        paint = { drawHeader(colors, lcd, title, right, hasBack) },
-    ) {
-        content(layout.list)
-        // The touch areas are taller than the header itself, which is thin.
-        if (onBack != null) {
+
+    val headerHeight = HEADER_HEIGHT + if (field == null) 0 else FIELD_HEIGHT
+    val keysDistance = layout.tallScreen.bottom - layout.screen.bottom
+    val scope = rememberCoroutineScope()
+    val bars = remember(scope) { HidingBars(scope) }
+    bars.distance = maxOf(headerHeight, keysDistance) * unit.toFloat()
+
+    // While typing, the keyboard covers more than the keys do.
+    val keyboard = if (field == null) 0 else WindowInsets.ime.getBottom(LocalDensity.current) / unit
+    val end = minOf(lcd.bottom - keysDistance, if (keyboard > 0) grid.rows - keyboard - 2 else lcd.bottom)
+    val top = lcd.y + headerHeight
+    val area = Area(lcd.x, top, lcd.width, (end - top).coerceAtLeast(20))
+
+    DeviceScreen(layout.tallScreen, null, lines = null) {
+        content(remember(lcd, area, bars) { ListSpace(lcd, area, bars) })
+
+        // The header, cut off where the screen begins.
+        Box(Modifier.at(unit, Area(lcd.x, lcd.y, lcd.width, headerHeight)).clipToBounds()) {
             Box(
                 Modifier
-                    .at(grid.unit, Area(lcd.x, lcd.y - 4, lcd.width / 2, HEADER_HEIGHT + 4))
-                    .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onBack)
-                    .semantics { contentDescription = "Back" },
-            )
+                    .at(unit, Area(0, 0, lcd.width, headerHeight))
+                    .graphicsLayer { translationY = -minOf(bars.hidden, headerHeight * unit.toFloat()) }
+                    .pointerInput(Unit) {} // Touches must not reach the list behind it.
+                    .pixels(unit) {
+                        rect(0, 0, width, height, colors.lcd)
+                        drawHeader(colors, Area(0, 0, width, HEADER_HEIGHT), title, right, hasBack)
+                    },
+            ) { field?.invoke(this, Area(0, HEADER_HEIGHT, lcd.width, FIELD_HEIGHT)) }
         }
-        if (menu.isNotEmpty() || onHeaderEnd != null) {
-            var open by remember { mutableStateOf(false) }
+        // Its touch areas are taller than the header itself, which is thin.
+        Box(
+            Modifier
+                .at(unit, Area(lcd.x, lcd.y - 4, lcd.width, HEADER_HEIGHT + 4))
+                .graphicsLayer { translationY = -minOf(bars.hidden, headerHeight * unit.toFloat()) },
+        ) {
+            if (onBack != null) {
+                Box(
+                    Modifier
+                        .at(unit, Area(0, 0, lcd.width / 2, HEADER_HEIGHT + 4))
+                        .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onBack)
+                        .semantics { contentDescription = "Back" },
+                )
+            }
+            if (menu.isNotEmpty() || onHeaderEnd != null) {
+                var open by remember { mutableStateOf(false) }
+                Box(
+                    Modifier
+                        .at(unit, Area(lcd.width / 2, 0, lcd.width / 2, HEADER_HEIGHT + 4))
+                        .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
+                            if (onHeaderEnd != null) onHeaderEnd() else open = true
+                        }
+                        .semantics { contentDescription = if (onHeaderEnd != null) right else "List options" },
+                ) { EntryMenu(open, { open = false }, menu) }
+            }
+        }
+        Box(Modifier.at(unit, Area(lcd.x, lcd.y, lcd.width, 2)).pixels(unit) { drawCorners(colors) })
+
+        // The end of the screen's frame moves with the keys, so the screen grows as they leave.
+        val panel = Area(layout.screen.x, layout.screen.bottom - FRAME_END, layout.screen.width, FRAME_END + keysDistance)
+        Box(Modifier.at(unit, panel).clipToBounds()) {
             Box(
                 Modifier
-                    .at(grid.unit, Area(lcd.x + lcd.width / 2, lcd.y - 4, lcd.width / 2, HEADER_HEIGHT + 4))
-                    .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
-                        if (onHeaderEnd != null) onHeaderEnd() else open = true
-                    }
-                    .semantics { contentDescription = if (onHeaderEnd != null) right else "List options" },
-            ) { EntryMenu(open, { open = false }, menu) }
+                    .at(unit, Area(0, 0, panel.width, panel.height))
+                    .graphicsLayer { translationY = minOf(bars.hidden, keysDistance * unit.toFloat()) }
+                    .pixels(unit) {
+                        rect(0, 0, width, height, colors.body)
+                        drawFrameEnd(colors, layout.screen, FRAME_END)
+                    },
+            ) {
+                fun place(i: Int) = layout.strip[i].let { Area(it.x - panel.x, it.y - panel.y, it.width, it.height) }
+                LibraryTab.entries.forEachIndexed { i, tab ->
+                    val selected = tab == keys.tab
+                    PixelKey(
+                        place(i), tab.label, { keys.onTab(tab) }, icon = tab.icon, lit = selected,
+                        state = if (selected) "Selected" else null,
+                    )
+                }
+                PixelKey(place(5), "Find", keys.onSearch, KeyStyle.Cream, icon = Icon.Find, lit = keys.tab == null && !keys.youTube)
+                PixelKey(place(6), "YouTube", keys.onYouTube, KeyStyle.Cream, icon = Icon.Add, lit = keys.youTube)
+            }
         }
-        LibraryTab.entries.forEachIndexed { i, tab ->
-            val selected = tab == keys.tab
-            PixelKey(
-                layout.strip[i], tab.label, { keys.onTab(tab) }, icon = tab.icon, lit = selected,
-                state = if (selected) "Selected" else null,
-            )
-        }
-        PixelKey(layout.strip[5], "Find", keys.onSearch, KeyStyle.Cream, icon = Icon.Find, lit = keys.tab == null && !keys.youTube)
-        PixelKey(layout.strip[6], "YouTube", keys.onYouTube, KeyStyle.Cream, icon = Icon.Add, lit = keys.youTube)
         if (playing) MiniPlayer(layout, keys)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MiniPlayer(layout: LibraryLayout, keys: LibraryKeys) {
     val unit = LocalGrid.current.unit
     val colors = LocalDevice.current
     val state = keys.playing
     val item = state.current ?: return
-    val cover = rememberSmallCover(item.cover, item.album ?: item.title, 10)
     val position = rememberPosition(item.mediaId, state.isPlaying, keys.position)
     // Rounded to what the 14 blocks can show, so it is only drawn again when a block changes.
     val fraction = if (state.durationMs > 0) (position * 14f / state.durationMs).roundToInt() / 14f else 0f
-    val title = if (state.isLoading) "Tuning in" else item.title
-    val ticker by rememberTicker(title, PixelFont.Small, layout.mini.width - 30)
     Box(
         Modifier
             .at(unit, layout.mini)
@@ -148,8 +211,19 @@ private fun MiniPlayer(layout: LibraryLayout, keys: LibraryKeys) {
                 remember { MutableInteractionSource() }, null, onClickLabel = "Open player", role = Role.Button,
                 onClick = keys.onOpenPlayer,
             )
-            .pixels(unit) { drawMiniPlayer(colors, cover, title, ticker, fraction) },
-    )
+            .pixels(unit) { drawMiniPlayer(colors, fraction) },
+    ) {
+        CoverPicture(item.cover, item.album ?: item.title, Modifier.at(unit, Area(8, 7, 10, 10)))
+        // As tall as the space for it, whatever size of text the phone is set to.
+        val size = with(LocalDensity.current) { (5 * unit).toSp() }
+        Box(Modifier.at(unit, Area(21, 6, layout.mini.width - 29, 7)).clearAndSetSemantics { }, Alignment.CenterStart) {
+            Text(
+                if (state.isLoading) "Tuning in" else item.title,
+                Modifier.basicMarquee(iterations = 2), Color(colors.lcdInk),
+                style = ListText.title.copy(fontSize = size, lineHeight = size), maxLines = 1,
+            )
+        }
+    }
     PixelKey(
         layout.miniKey, if (state.isPlaying) "Pause" else "Play", keys.onTogglePlay, KeyStyle.Main,
         icon = if (state.isPlaying) Icon.Pause else Icon.BigPlay,

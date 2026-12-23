@@ -43,8 +43,9 @@ The Android SDK is in `~\Android\Sdk`, set in `local.properties`.
 | `ui/pixel` | The device: drawing with big pixels, letters, colors from covers, keys and layouts |
 
 `ui/pixel/DeviceArt.kt` draws everything into plain arrays of colors, without Android. `PixelUi.kt`
-puts those pictures on the screen and adds touch. Lists, keys and sliders are pictures, so each one
-needs a `contentDescription` for screen readers and tests.
+puts those pictures on the screen and adds touch. Keys and sliders are pictures, so each one needs a
+`contentDescription` for screen readers and tests. Lists use normal text and sharp covers, and
+`ui/library/HidingBars.kt` moves the header and keys away while they scroll.
 
 The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-tests`.
 
@@ -72,4 +73,5 @@ another key, so losing it means that everyone has to reinstall.
 
 ## License
 [GPL-3.0](LICENSE). Downloading uses [youtubedl-android](https://github.com/yausername/youtubedl-android),
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) and FFmpeg.
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) and FFmpeg. Lists are set in
+[IBM Plex Sans Condensed](licenses/IBM-Plex-Sans-Condensed-OFL.txt).
