@@ -38,6 +38,7 @@ import com.wondle.player.data.cover
 import com.wondle.player.data.db.PlaylistSummary
 import com.wondle.player.data.sectionLabel
 import com.wondle.player.ui.countOf
+import com.wondle.player.ui.edition.edition
 import com.wondle.player.ui.pixel.CoverPicture
 import com.wondle.player.ui.pixel.Icon
 import com.wondle.player.ui.pixel.LocalDevice
@@ -219,10 +220,12 @@ fun PlaylistsTab(
     onCreate: () -> Unit,
     onRename: (PlaylistSummary) -> Unit,
     onDelete: (PlaylistSummary) -> Unit,
+    onOpenPage: () -> Unit = {},
 ) {
     LibraryFrame(keys, "Playlists", if (playlists.isEmpty()) "" else "${playlists.size}") { space ->
         val listState = rememberLazyListState()
         HidingList(space, listState) {
+            if (edition.hasPage) item(key = "page") { edition.PageEntry(onOpenPage) }
             item(key = "new") { EntryRow("New playlist", "Give it a name, then add songs", onCreate, icon = Icon.Plus) }
             items(playlists, key = { it.playlist.id }) { entry ->
                 EntryRow(
@@ -232,6 +235,6 @@ fun PlaylistsTab(
                 )
             }
         }
-        FastScroller(space.area, listState, playlists.size + 1) { null }
+        FastScroller(space.area, listState, playlists.size + if (edition.hasPage) 2 else 1) { null }
     }
 }

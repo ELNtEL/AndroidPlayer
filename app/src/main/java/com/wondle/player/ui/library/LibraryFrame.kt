@@ -55,6 +55,7 @@ import com.wondle.player.ui.pixel.drawCorners
 import com.wondle.player.ui.pixel.drawFrameEnd
 import com.wondle.player.ui.pixel.drawHeader
 import com.wondle.player.ui.pixel.drawMiniPlayer
+import com.wondle.player.ui.pixel.fillCase
 import com.wondle.player.ui.pixel.pixelHeight
 import com.wondle.player.ui.pixel.pixelSize
 import com.wondle.player.ui.pixel.pixels
@@ -174,7 +175,7 @@ fun LibraryFrame(
                     .at(unit, Area(0, 0, panel.width, panel.height))
                     .graphicsLayer { translationY = minOf(bars.hidden, keysDistance * unit.toFloat()) }
                     .pixels(unit) {
-                        rect(0, 0, width, height, colors.body)
+                        fillCase(colors, panel.x, panel.y)
                         drawFrameEnd(colors, layout.screen, FRAME_END)
                     },
             ) {

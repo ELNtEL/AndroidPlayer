@@ -72,6 +72,11 @@ class PixelTest {
                 }
             }
             PlayerLayout(grid).run { check("player", tones + playKeys + bottomKeys + dial + screen) }
+            PlayerLayout(grid, 41).run {
+                check("player with something below it", tones + playKeys + bottomKeys + dial + screen)
+                assertEquals(grid.bottom - grid.top > 250, end != null)
+                assertTrue(end == null || end.y >= bottomKeys[0].bottom && text.height >= 27 && picture.height >= 20)
+            }
             LibraryLayout(grid, true).run { check("library", strip + mini + miniKey + screen) }
             for (mini in listOf(true, false)) LibraryLayout(grid, mini).run {
                 assertTrue(tallScreen.bottom > screen.bottom && tallScreen.bottom <= grid.bottom)

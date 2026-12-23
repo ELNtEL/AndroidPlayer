@@ -141,7 +141,10 @@ class PlayerViewModel(private val context: Context) : ViewModel() { // Given the
     }
 
     private suspend fun MediaController.playNew(tracks: List<Track>, index: Int) {
-        val items: List<MediaItem> = withContext(Dispatchers.Default) { tracks.map { it.toMediaItem() } }
+        playNew(withContext(Dispatchers.Default) { tracks.map { it.toMediaItem() } }, index)
+    }
+
+    private fun MediaController.playNew(items: List<MediaItem>, index: Int) {
         setMediaItems(items, index, C.TIME_UNSET)
         prepare()
         play()
@@ -157,10 +160,11 @@ class PlayerViewModel(private val context: Context) : ViewModel() { // Given the
 
     fun addToQueue(tracks: List<Track>) = withController { it.addMediaItems(tracks.map { t -> t.toMediaItem() }) }
 
-    fun playOnline(song: OnlineSong) = withController {
-        it.setMediaItem(song.toMediaItem())
-        it.prepare()
-        it.play()
+    fun playOnline(song: OnlineSong) = play(listOf(song), emptyMap(), 0)
+
+    /** Songs that are in [saved], by video ID, play from the phone. */
+    fun play(songs: List<OnlineSong>, saved: Map<String, Track>, index: Int) = withController {
+        it.playNew(songs.map { song -> saved[song.videoId]?.toMediaItem() ?: song.toMediaItem() }, index)
     }
 
     fun playOnlineNext(song: OnlineSong) = withController {

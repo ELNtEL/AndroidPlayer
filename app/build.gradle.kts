@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +9,10 @@ plugins {
 // 64-bit ARM covers most phones with Android 8 or later. Some, such as the Galaxy A13 and M13, have a 32-bit
 // Android and need armeabi-v7a, which releases have in a file of its own. Virtual phones need x86 and x86_64.
 val abis = (findProperty("abis") as String? ?: "arm64-v8a").split(',')
+
+// Another version of the app is a folder outside this project. The README describes what is in it.
+val edition = (findProperty("edition") as String?)?.let(rootProject::file)
+val editionSettings = Properties().apply { edition?.resolve("edition.properties")?.reader()?.use(::load) }
 
 // The key that releases are signed with stays outside the project: on GitHub it is in the repository's
 // secrets, and on the owner's PC in the AndroidPlayer-key folder. Without it, the debug key is used.
@@ -24,12 +30,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.wondle.player"
+        applicationId = editionSettings.getProperty("id") ?: "com.wondle.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
+        versionCode = editionSettings.getProperty("versionCode")?.toInt() ?: 8
         versionName = "1.0.1"
         ndk { abiFilters += abis }
+    }
+
+    sourceSets {
+        named("main") { kotlin.directories += (edition?.resolve("kotlin") ?: file("src/standard/java")).path }
+        if (edition != null) {
+            named("test") { kotlin.directories += edition.resolve("test").path }
+            // Resources of a build type replace those in main that have the same name.
+            for (type in listOf("debug", "release")) named(type) { res.directories += edition.resolve("res").path }
+        }
     }
 
     ndkVersion = "28.2.13676358"

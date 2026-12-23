@@ -43,6 +43,7 @@ import com.wondle.player.data.db.Track
 import com.wondle.player.playback.SleepSetting
 import com.wondle.player.ui.add.AddScreen
 import com.wondle.player.ui.countOf
+import com.wondle.player.ui.edition.edition
 import com.wondle.player.ui.eq.EqRoute
 import com.wondle.player.ui.eq.EqViewModel
 import com.wondle.player.ui.library.LibraryShell
@@ -50,7 +51,6 @@ import com.wondle.player.ui.library.LibraryViewModel
 import com.wondle.player.ui.library.SongActions
 import com.wondle.player.ui.permission.PermissionScreen
 import com.wondle.player.ui.pixel.BigCover
-import com.wondle.player.ui.pixel.DeviceColors
 import com.wondle.player.ui.pixel.DeviceHost
 import com.wondle.player.ui.pixel.LocalCovers
 import com.wondle.player.ui.pixel.rememberBigCover
@@ -87,20 +87,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            CompositionLocalProvider(LocalCovers provides app.covers) { Root() }
+            CompositionLocalProvider(LocalCovers provides app.covers) {
+                Root()
+                edition.Over()
+            }
         }
     }
 
     /** Colors everything inside it like the [cover], or teal when nothing has played yet. */
     @Composable
     private fun Device(cover: BigCover?, content: @Composable () -> Unit) {
-        val darkCase by app.settings.darkCase.collectAsStateWithLifecycle(initialValue = false)
+        val setting by app.settings.darkCase.collectAsStateWithLifecycle(initialValue = false)
+        val darkCase = edition.isDark(setting)
         LaunchedEffect(darkCase) {
             // The clock and battery are drawn on the case, so they must stand out against it.
             val bars = if (darkCase) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
             enableEdgeToEdge(bars, bars)
         }
-        val colors = remember(cover, darkCase) { cover?.colors?.device(darkCase) ?: DeviceColors.default(darkCase) }
+        val colors = remember(cover, darkCase) { edition.colors(cover?.colors, darkCase) }
         PlayerTheme(colors) { DeviceHost(colors, content) }
     }
 
@@ -281,6 +285,10 @@ class MainActivity : ComponentActivity() {
                     youTube.onPlay(it.videoId)
                     player.playOnline(it)
                 },
+                playAll = { songs, saved, index ->
+                    youTube.onPlay(songs[index].videoId)
+                    player.play(songs, saved, index)
+                },
                 playNext = {
                     player.playOnlineNext(it)
                     app.showMessage("Playing next: ${it.title}")
@@ -302,7 +310,7 @@ class MainActivity : ComponentActivity() {
             onTogglePlay = player::togglePlay,
             youTubeViewModel = youTube,
             onlineActions = online,
-            downloading = downloads.size,
+            downloading = remember(downloads) { downloads.mapTo(HashSet()) { it.videoId } },
         )
     }
 

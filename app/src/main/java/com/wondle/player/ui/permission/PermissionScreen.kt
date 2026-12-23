@@ -39,7 +39,7 @@ fun PermissionScreen(blocked: Boolean, onRequest: () -> Unit, onOpenSettings: ()
                 if (blocked) {
                     "Access is turned off. In settings, open Permissions and allow music and audio (called storage on older phones)."
                 } else {
-                    "PixMedia needs to read the audio files on this phone. It never changes them, and only goes online for songs you add from YouTube."
+                    "The app needs to read the audio files on this phone. It never changes them, and only goes online for songs you add from YouTube."
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )

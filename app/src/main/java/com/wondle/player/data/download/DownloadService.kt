@@ -18,8 +18,8 @@ import com.wondle.player.MainActivity
 import com.wondle.player.PlayerApp
 import com.wondle.player.R
 import com.wondle.player.data.Cover
+import com.wondle.player.ui.edition.edition
 import com.wondle.player.ui.pixel.BigCover
-import com.wondle.player.ui.pixel.DeviceColors
 import com.wondle.player.ui.pixel.PixelCanvas
 import com.wondle.player.ui.pixel.Pixels
 import com.wondle.player.ui.pixel.drawDownload
@@ -126,7 +126,7 @@ class DownloadService : Service() {
         val more = if (waiting > 0) "$waiting more waiting" else ""
         val spoken = listOfNotNull("Downloading $title", percent?.let { "$it%" }, more.ifEmpty { null }).joinToString()
         fun picture(tall: Boolean) = RemoteViews(packageName, R.layout.notification_picture).apply {
-            val colors = cover?.colors?.device(darkCase = false) ?: DeviceColors.default()
+            val colors = edition.colors(cover?.colors, dark = false)
             val status = if (tall) listOfNotNull(percent?.let { "$it%" } ?: "Waiting", more.ifEmpty { null }).joinToString(", ")
             else percent?.let { "$it%" } ?: ".."
             val canvas = PixelCanvas(150, if (tall) 52 else 24)
@@ -143,7 +143,7 @@ class DownloadService : Service() {
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(picture(tall = false))
             .setCustomBigContentView(picture(tall = true))
-            .setColor(cover?.colors?.device(darkCase = false)?.main ?: DeviceColors.default().main)
+            .setColor(edition.colors(cover?.colors, dark = false).main)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // On the lock screen too
             .setContentIntent(openApp)
             .setOngoing(true)

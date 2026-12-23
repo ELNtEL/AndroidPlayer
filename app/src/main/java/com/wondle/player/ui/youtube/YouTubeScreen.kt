@@ -38,6 +38,8 @@ private const val GO_WIDTH = 20
 /** What can be done with songs from YouTube. */
 class OnlineActions(
     val play: (OnlineSong) -> Unit = {},
+    /** Plays a list from an index on. Songs in the map are on the phone, by video ID. */
+    val playAll: (List<OnlineSong>, Map<String, Track>, Int) -> Unit = { _, _, _ -> },
     val playNext: (OnlineSong) -> Unit = {},
     val addToQueue: (OnlineSong) -> Unit = {},
     /** Saves it on the phone. Null where that isn't possible. */

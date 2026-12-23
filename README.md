@@ -64,6 +64,15 @@ GitHub builds and tests every push, also on virtual phones: see `.github/workflo
 
 See [PHONE-TESTS.md](PHONE-TESTS.md) for what can only be checked on a phone.
 
+## Your own version
+A folder outside this project can turn the app into another version, with its own look, name and icon, that is
+installed next to this one: `./gradlew assembleRelease -Pedition=<folder>`. It contains
+
+- `edition.properties`: the `id` of the app, such as `com.example.player`, and its `versionCode`
+- `kotlin/`: a file that defines `val edition: Edition` in the package `com.wondle.player.ui.edition`. `Edition.kt`
+  lists what can be changed
+- `res/`: resources that replace those of the app with the same name
+
 ## Release
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and describe the changes in `CHANGELOG.md`.
 2. On the Actions page, choose **Release**, then **Run workflow**. GitHub then runs every check,

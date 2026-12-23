@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.wondle.player.eq.TONE_RANGE
 import com.wondle.player.eq.Tone
+import com.wondle.player.ui.edition.edition
 import com.wondle.player.ui.eq.formatNumber
 import com.wondle.player.ui.formatDuration
 import com.wondle.player.ui.pixel.Area
@@ -132,7 +133,7 @@ fun PlayerScreen(
     val item = state.current ?: return
     val grid = LocalGrid.current
     val colors = LocalDevice.current
-    val layout = remember(grid) { PlayerLayout(grid) }
+    val layout = remember(grid) { PlayerLayout(grid, edition.playerEnd) }
     var menu by rememberSaveable { mutableStateOf<Menu?>(null) }
 
     val positionMs = rememberPosition(item.mediaId, state.isPlaying, position)
@@ -150,17 +151,18 @@ fun PlayerScreen(
 
     DeviceScreen(
         layout.screen,
-        "PLAYER",
+        edition.playerLabel,
         lightOn = state.isPlaying,
         paint = {
             if (menu == null) {
-                drawPlayerTop(colors, layout.lcd, if (state.isLoading) "TUNING IN" else "TRACK ${state.index + 1}/${state.queue.size}", eqOn)
+                drawPlayerTop(colors, layout.lcd, if (state.isLoading) "TUNING IN" else edition.trackLabel(state.index + 1, state.queue.size), eqOn)
                 val at = layout.picture
                 if (picture != null) image(picture, at.x, at.y, colors.lcdInk) else rect(at.x, at.y, at.width, at.height, colors.lcdDim)
             } else {
                 drawHeader(colors, layout.lcd, if (menu == Menu.Main) "MENU" else "SLEEP TIMER", back = true)
             }
         },
+        grille = layout.end == null,
         lines = Area(layout.lcd.x, layout.lcd.y, layout.lcd.width, layout.picture.bottom + 1 - layout.lcd.y),
     ) {
         if (menu == null) {
@@ -227,7 +229,9 @@ fun PlayerScreen(
         PixelKey(layout.bottomKeys[0], "Library", actions.close, text = "LIBRARY")
         PixelKey(layout.bottomKeys[1], "Queue", actions.openQueue, text = "QUEUE")
         // Shuffle is in the menu too, so this key can offer to save the song instead.
-        if (keep != null) {
+        if (edition.hasPlayerKey) {
+            edition.PlayerKey(layout.bottomKeys[2], item, keep, actions.keep)
+        } else if (keep != null) {
             PixelKey(
                 layout.bottomKeys[2],
                 when (keep) {
@@ -247,6 +251,7 @@ fun PlayerScreen(
             layout.bottomKeys[2], "Shuffle", actions.toggleShuffle, text = "SHUFFLE", lit = state.shuffled,
             state = if (state.shuffled) "On" else "Off",
         )
+        layout.end?.let { edition.PlayerEnd(it) }
     }
 }
 

@@ -55,9 +55,12 @@ class Grid(val unit: Int, val columns: Int, val rows: Int, val top: Int, val bot
 fun lcdOf(screen: Area, label: Boolean = true) =
     Area(screen.x + 6, screen.y + 6, screen.width - 12, screen.height - 12 - if (label) 9 else 0)
 
-class PlayerLayout(grid: Grid) {
-    val bottomKeys = grid.keyRow(grid.lastRow, 3)
-    val playKeys = grid.keyRow(grid.lastRow - GAP - 1 - PLAY_KEY_HEIGHT, 3, PLAY_KEY_HEIGHT)
+/** @param end how much to keep free below the keys, if there is enough space for it. */
+class PlayerLayout(grid: Grid, end: Int = 0) {
+    val end: Area? = if (end > 0 && grid.bottom - grid.top > 250) Area(0, grid.bottom - end, grid.columns, end) else null
+    private val lastRow = this.end?.let { it.y - 1 - KEY_HEIGHT } ?: grid.lastRow
+    val bottomKeys = grid.keyRow(lastRow, 3)
+    val playKeys = grid.keyRow(lastRow - GAP - 1 - PLAY_KEY_HEIGHT, 3, PLAY_KEY_HEIGHT)
     val dial = Area(grid.left + 1, playKeys[0].y - GAP - DIAL_SIZE, DIAL_SIZE, DIAL_SIZE)
     val tones = List(3) { Area(grid.left + 54, dial.y + it * TONE_HEIGHT, 64, TONE_HEIGHT) }
     val screen = grid.screenAbove(dial.y)
@@ -112,8 +115,18 @@ class AddLayout(grid: Grid) {
 
 // ---- The shell
 
-fun PixelCanvas.drawCase(c: DeviceColors, grilleY: Int?) {
+/** The bare case, or the part of it that starts at [x] and [y]. */
+fun PixelCanvas.fillCase(c: DeviceColors, x: Int = 0, y: Int = 0) {
     rect(0, 0, width, height, c.body)
+    if (c.pattern.isEmpty()) return
+    for (j in 0 until height) {
+        val row = c.pattern[(y + j) % c.pattern.size]
+        for (i in 0 until width) if (row[(x + i) % row.length] == '1') set(i, j, c.patternInk)
+    }
+}
+
+fun PixelCanvas.drawCase(c: DeviceColors, grilleY: Int?) {
+    fillCase(c)
     for (y in 0 until height) {
         set(0, y, c.shine)
         if (y % 2 == 0) set(1, y, c.shine)

@@ -108,6 +108,7 @@ fun DeviceScreen(
     label: String?,
     lightOn: Boolean = true,
     lines: Area? = lcdOf(screen, label != null),
+    grille: Boolean = true,
     paint: PixelCanvas.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -118,7 +119,7 @@ fun DeviceScreen(
             .fillMaxSize()
             .pointerInput(Unit) {} // Touches must not reach whatever is behind.
             .pixels(grid.unit) {
-                drawCase(colors, grid.grilleY)
+                drawCase(colors, if (grille) grid.grilleY else null)
                 drawScreen(colors, screen, label, lightOn)
                 paint()
             },

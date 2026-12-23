@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wondle.player.data.db.PlaylistSummary
 import com.wondle.player.data.db.Track
+import com.wondle.player.ui.edition.edition
 import com.wondle.player.ui.eq.NameDialog
 import com.wondle.player.ui.player.PlayerUiState
 import com.wondle.player.ui.youtube.OnlineActions
@@ -40,7 +41,7 @@ fun LibraryShell(
     onTogglePlay: () -> Unit = {},
     youTubeViewModel: YouTubeViewModel? = null, // Null in tests of the library alone
     onlineActions: OnlineActions = OnlineActions(),
-    downloading: Int = 0,
+    downloading: Set<String> = emptySet(), // Video IDs
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -96,7 +97,7 @@ fun LibraryShell(
                 LibraryTab.Artists -> ArtistsTab(keys, state.artists, actions)
                 LibraryTab.Folders -> FoldersTab(keys, state.folders, actions) { open("folder/${it.path}") }
                 LibraryTab.Playlists -> PlaylistsTab(
-                    keys, playlists, { open("playlist/$it") }, { naming = emptyList() }, { renaming = it }, { deleting = it },
+                    keys, playlists, { open("playlist/$it") }, { naming = emptyList() }, { renaming = it }, { deleting = it }, { open("page") },
                 )
             }
 
@@ -134,13 +135,19 @@ fun LibraryShell(
                 SearchScreen(keys, query, { viewModel.query.value = it }, results, playingTrackId, actions, ::back)
             }
 
+            "page" -> if (youTubeViewModel != null) {
+                val saved by youTubeViewModel.saved.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { youTubeViewModel.warmUp() }
+                edition.Page(keys, saved, downloading, actions, onlineActions, ::back)
+            }
+
             "youtube" -> if (youTubeViewModel != null) {
                 val query by youTubeViewModel.query.collectAsStateWithLifecycle()
                 val search by youTubeViewModel.search.collectAsStateWithLifecycle()
                 val saved by youTubeViewModel.saved.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) { youTubeViewModel.warmUp() }
                 YouTubeScreen(
-                    keys, query, { youTubeViewModel.query.value = it }, youTubeViewModel::search, search, saved, downloading,
+                    keys, query, { youTubeViewModel.query.value = it }, youTubeViewModel::search, search, saved, downloading.size,
                     actions, onlineActions, ::back,
                 )
             }

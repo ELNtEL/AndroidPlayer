@@ -27,6 +27,9 @@ data class DeviceColors(
     val cream: Int = rgb(0xF7F5EC),
     val creamEdge: Int,
     val isDark: Boolean = false,
+    /** Rows of '0' and '1' that repeat over the bare case, drawn in [patternInk]. */
+    val pattern: List<String> = emptyList(),
+    val patternInk: Int = body,
 ) {
     /** Between the screen and its ink, for things that are off or in the background. */
     val lcdDim: Int get() = mix(lcd, lcdInk, 0.28f)
