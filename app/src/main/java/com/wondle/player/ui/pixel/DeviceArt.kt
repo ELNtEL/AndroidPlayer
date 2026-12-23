@@ -87,7 +87,7 @@ class QueueLayout(grid: Grid) {
 }
 
 class EqLayout(grid: Grid) {
-    val keys = grid.keyRow(grid.lastRow, 3)
+    val keys = grid.keyRow(grid.lastRow, 4)
     private val sliderHeight = ((grid.lastRow - grid.top) / 4).coerceIn(44, 70)
     private val slidersY = grid.lastRow - GAP - sliderHeight
     val sliders = List(10) { Area(grid.left + (it * 11.7f).roundToInt(), slidersY, 12, sliderHeight) }

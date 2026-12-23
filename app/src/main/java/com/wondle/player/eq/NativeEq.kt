@@ -54,7 +54,7 @@ class EqEngine {
                 NativeEq.curve(EqState(settings).toNative(), sampleRate.toDouble(), frequencies, it)
             }
 
-        fun appliedPreampDb(settings: EqSettings, sampleRate: Int): Double =
-            NativeEq.appliedPreamp(EqState(settings).toNative(), sampleRate.toDouble())
+        fun appliedPreampDb(state: EqState, sampleRate: Int): Double =
+            NativeEq.appliedPreamp(state.toNative(), sampleRate.toDouble())
     }
 }

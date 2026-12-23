@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 class EqActions(
     val setEnabled: (Boolean) -> Unit = {},
     val setLevelMatch: (Boolean) -> Unit = {},
+    val setLoud: (Boolean) -> Unit = {},
     val edit: ((EqSettings) -> EqSettings) -> Unit = {},
     val select: (EqProfile) -> Unit = {},
     val saveAs: (String) -> Unit = {},
@@ -121,6 +122,7 @@ fun EqRoute(viewModel: EqViewModel, engine: EqEngine, outputLabel: String, isPla
         EqActions(
             setEnabled = viewModel.eq::setEnabled,
             setLevelMatch = viewModel.eq::setLevelMatch,
+            setLoud = viewModel.eq::setLoud,
             edit = viewModel.eq::edit,
             select = viewModel.eq::select,
             saveAs = viewModel::saveAs,
@@ -185,7 +187,7 @@ fun ExpertEqScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 ParametricMode(settings, selectedBand, { selected = it }, actions)
-                PreampControls(settings, sampleRate, actions)
+                PreampControls(state, sampleRate, actions)
                 SwitchRow(
                     "Match loudness",
                     "Makes EQ on and off equally loud, for a fair comparison",
@@ -228,13 +230,14 @@ private fun ParametricMode(settings: EqSettings, selected: Int, onSelect: (Int) 
 }
 
 @Composable
-private fun PreampControls(settings: EqSettings, sampleRate: Int, actions: EqActions) {
-    val applied = remember(settings, sampleRate) { EqEngine.appliedPreampDb(settings, sampleRate) }
+private fun PreampControls(state: EqState, sampleRate: Int, actions: EqActions) {
+    val settings = state.settings
+    val applied = remember(state, sampleRate) { EqEngine.appliedPreampDb(state, sampleRate) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SwitchRow(
             "Automatic preamp",
             if (settings.autoPreamp) {
-                "Now ${formatNumber(applied, 1)} dB, so boosts can't clip"
+                "Now ${formatNumber(applied, 1)} dB, so boosts can't " + if (state.loud) "make it too loud" else "clip"
             } else {
                 "Off: the limiter catches any peaks"
             },

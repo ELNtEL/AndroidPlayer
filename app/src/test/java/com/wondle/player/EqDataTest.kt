@@ -44,7 +44,7 @@ class EqDataTest {
     @Test fun `profiles survive export and import exactly`() {
         val profiles = BUILT_IN_PROFILES + EqProfile("Mine, \"quoted\" é", custom)
         assertEquals(profiles, EqFiles.import(EqFiles.export(profiles), "x.json").profiles)
-        val state = EqState(custom, enabled = false, levelMatch = true, profileName = null, tone = Tone(2.0, -1.5, 0.5))
+        val state = EqState(custom, enabled = false, levelMatch = true, loud = true, profileName = null, tone = Tone(2.0, -1.5, 0.5))
         assertEquals(state, EqFiles.stateFromJson(EqFiles.stateToJson(state)))
     }
 

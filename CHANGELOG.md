@@ -1,6 +1,7 @@
 # Changes
 
 ## 0.9.0
+- LOUD, a new key in the equalizer: plays music up to 6 dB louder, and boosted bass no longer makes the rest quiet
 - Search YouTube: press the last key in the library
 - Play songs from YouTube without downloading them, with the equalizer and in the background
 - New notification and lock screen: the pixel cover in the device's colors, with shuffle and repeat

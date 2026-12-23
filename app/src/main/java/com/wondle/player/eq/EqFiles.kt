@@ -50,6 +50,7 @@ object EqFiles {
     fun stateToJson(state: EqState): String = settingsToJson(state.settings)
         .put("on", state.enabled)
         .put("levelMatch", state.levelMatch)
+        .put("loud", state.loud)
         .put("profile", state.profileName ?: JSONObject.NULL)
         .put("toneLow", state.tone.low)
         .put("toneMid", state.tone.mid)
@@ -62,6 +63,7 @@ object EqFiles {
             settings = settingsFromJson(json),
             enabled = json.optBoolean("on", true),
             levelMatch = json.optBoolean("levelMatch", false),
+            loud = json.optBoolean("loud", false),
             profileName = if (json.isNull("profile")) null else json.getString("profile"),
             // Missing in settings saved by versions before 0.8.
             tone = Tone(json.optDouble("toneLow", 0.0), json.optDouble("toneMid", 0.0), json.optDouble("toneHigh", 0.0))

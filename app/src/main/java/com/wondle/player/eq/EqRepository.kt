@@ -89,6 +89,8 @@ class EqRepository(
 
     fun setLevelMatch(on: Boolean) = change(_state.value.copy(levelMatch = on))
 
+    fun setLoud(on: Boolean) = change(_state.value.copy(loud = on))
+
     fun setTone(tone: Tone) = change(_state.value.copy(tone = tone.clamped()))
 
     fun edit(edit: (EqSettings) -> EqSettings) {

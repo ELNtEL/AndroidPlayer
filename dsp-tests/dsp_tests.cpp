@@ -243,6 +243,28 @@ static void levelMatching() {
     }
 }
 
+static void loudIsLouder() {
+    // Real music has peaks well above its average level, like these decaying notes.
+    std::vector<float> x(96000 * 5);
+    for (size_t i = 0; i < x.size(); ++i) { const double t = (i % 24000) / 48000.0;
+        x[i] = float(0.45 * std::exp(-t * 9) * std::sin(2 * kPi * 80 * t) + 0.25 * std::exp(-t * 4) * std::sin(2 * kPi * 440 * t)
+                     + 0.08 * std::sin(2 * kPi * 1000 * i / 48000.0) + 0.05 * std::sin(2 * kPi * 3000 * i / 48000.0)); }
+    auto level = [&](const Params& p) {
+        auto e = std::make_unique<Engine>(); e->setParams(p); e->configure(48000, 1);
+        double sum = 0; float top = 0;
+        for (float v : render(*e, x, 1)) { sum += double(v) * v; top = std::max(top, std::abs(v)); }
+        CHECK(top <= 1.0f, "%f", top);
+        return 10 * std::log10(sum);
+    };
+    const double plain = level(Params{});
+    Params bass = withBands({{true, FilterType::LowShelf, 150, 6, 0.7}, {true, FilterType::HighShelf, 5000, 3, 0.7}});
+    bass.autoPreamp = true;
+    Params loudBass = bass, loudOff; loudBass.loud = loudOff.loud = true;
+    const double a = level(bass) - plain, b = level(loudBass) - plain, c = level(loudOff) - plain;
+    std::printf("  bass and treble raised: %+.1f dB, with loud: %+.1f dB, loud alone: %+.1f dB\n", a, b, c);
+    CHECK(b > a + 5, "%.1f", b - a); CHECK(c > 4.5, "%.1f", c);
+}
+
 // A click is a burst of high frequencies. The third difference of a low tone is almost zero, so
 // any jump in the waveform or its slope stands out.
 static double roughness(const std::function<void(Engine&, int)>& change, Params start) {
@@ -268,6 +290,7 @@ static void noClicks() {
         {"type", [=](Engine& e, int b) { Params p = base; p.bands[0].type = FilterType((b / 15) % 5); e.setParams(p); }},
         {"band on/off", [=](Engine& e, int b) { Params p = base; p.bands[0].enabled = (b / 5) % 2; e.setParams(p); }},
         {"preamp", [=](Engine& e, int b) { Params p = base; p.preampDb = b % 2 ? -12 : 0; e.setParams(p); }},
+        {"loud", [=](Engine& e, int b) { Params p = base; p.loud = (b / 5) % 2; e.setParams(p); }},
         {"preset", [=](Engine& e, int b) { std::mt19937 r(b / 10); Params p = randomParams(r, -12, 6); p.preampDb = -12; e.setParams(p); }}};
     // For scale: what switching abruptly at a peak of the wave would do.
     const double click = 0.25 * (std::pow(10.0, 3 / 20.0) - 1);
@@ -365,7 +388,7 @@ int main(int argc, char** argv) {
     struct { const char* name; void (*run)(); } tests[] = {
         {"response: every filter type", responseEachType}, {"response: ten bands", responseTenBands},
         {"response: 16-bit path", response16Bit}, {"graph curve", curveMatchesTheory}, {"flat is bit-exact", flatIsBitExact},
-        {"limiter", limiterHoldsTheCeiling}, {"auto preamp", autoPreampPreventsOvers}, {"level matching", levelMatching},
+        {"limiter", limiterHoldsTheCeiling}, {"auto preamp", autoPreampPreventsOvers}, {"level matching", levelMatching}, {"loud", loudIsLouder},
         {"no clicks", noClicks}, {"gapless and seek", gaplessAndSeek}, {"dither", ditherRemovesDistortion},
         {"bad input", survivesBadInput}, {"no allocation", audioThreadNeverAllocates}, {"threads", parametersCrossThreadsIntact},
         {"spectrum", spectrumFindsTones}, {"speed", speed}};

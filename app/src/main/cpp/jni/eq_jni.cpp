@@ -11,7 +11,7 @@ using namespace eq;
 
 namespace {
 
-constexpr int kHeader = 4, kPerBand = 5, kParamCount = kHeader + kMaxBands * kPerBand;
+constexpr int kHeader = 5, kPerBand = 5, kParamCount = kHeader + kMaxBands * kPerBand;
 
 Engine* engine(jlong handle) { return reinterpret_cast<Engine*>(handle); }
 
@@ -24,6 +24,7 @@ Params readParams(JNIEnv* env, jdoubleArray array) {
     p.autoPreamp = v[1] != 0;
     p.levelMatch = v[2] != 0;
     p.preampDb = v[3];
+    p.loud = v[4] != 0;
     for (int i = 0; i < kMaxBands; ++i) {
         const jdouble* b = v + kHeader + i * kPerBand;
         p.bands[i] = {b[0] != 0, static_cast<FilterType>(std::clamp(static_cast<int>(b[1]), 0, 4)), b[2], b[3], b[4]};

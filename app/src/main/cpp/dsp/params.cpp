@@ -65,13 +65,20 @@ Derived derive(const Params& p, double sampleRate) {
 
     Derived d;
     d.peakDb = powerToDb(peak);
-    d.preampDb = p.autoPreamp ? -std::max(0.0, d.peakDb)
+    const double louder = powerToDb(energy / std::max(counted, 1));
+    // Leaving room for the highest boost makes the whole song quieter. When loud, only undo the
+    // average change, so raising the bass can't turn everything else down that far.
+    d.preampDb = p.autoPreamp ? -std::max(0.0, p.loud ? louder : d.peakDb)
                               : std::clamp(std::isfinite(p.preampDb) ? p.preampDb : 0.0, -24.0, 12.0);
     if (p.levelMatch) {
         // Only ever turn the louder side down: boosting the quieter one could clip.
-        const double change = powerToDb(energy / std::max(counted, 1)) + d.preampDb;
+        const double change = louder + d.preampDb;
         d.wetTrimDb = -std::max(change, 0.0);
         d.dryTrimDb = std::min(change, 0.0);
+    }
+    if (p.loud) {
+        d.wetTrimDb += kLoudDb;
+        d.dryTrimDb += kLoudDb;
     }
     return d;
 }

@@ -95,19 +95,22 @@ data class EqState(
     val settings: EqSettings = EqSettings(),
     val enabled: Boolean = true,
     val levelMatch: Boolean = false,
+    /** Plays 6 dB louder, with the limiter holding back the peaks. Works with the equalizer off too. */
+    val loud: Boolean = false,
     /** Name of the profile these settings came from, or null once edited. */
     val profileName: String? = "Flat",
     val tone: Tone = Tone(),
 ) {
     /** Layout shared with readParams in eq_jni.cpp. */
     fun toNative(): DoubleArray {
-        val values = DoubleArray(4 + ENGINE_BANDS * 5)
+        val values = DoubleArray(5 + ENGINE_BANDS * 5)
         values[0] = if (enabled) 1.0 else 0.0
         values[1] = if (settings.autoPreamp) 1.0 else 0.0
         values[2] = if (levelMatch) 1.0 else 0.0
         values[3] = settings.preampDb
+        values[4] = if (loud) 1.0 else 0.0
         fun write(i: Int, b: EqBand) {
-            val at = 4 + i * 5
+            val at = 5 + i * 5
             values[at] = if (b.enabled) 1.0 else 0.0
             values[at + 1] = b.type.ordinal.toDouble()
             values[at + 2] = b.frequency

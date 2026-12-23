@@ -9,6 +9,9 @@ namespace eq {
 /** Ten bands of the user's curve, then the three tone controls. Matches ENGINE_BANDS in EqModel.kt. */
 constexpr int kMaxBands = 13;
 
+/** How much louder "loud" plays. The limiter catches the peaks that no longer fit. */
+constexpr double kLoudDb = 6;
+
 struct Band {
     bool enabled = false;
     FilterType type = FilterType::Peak;
@@ -20,6 +23,7 @@ struct Params {
     bool enabled = false;
     bool autoPreamp = false;
     bool levelMatch = false;
+    bool loud = false;
     double preampDb = 0;
 };
 
@@ -27,7 +31,7 @@ struct Params {
 struct Derived {
     double preampDb = 0;  // The preamp really applied
     double peakDb = 0;    // Highest point of the combined curve, without preamp
-    double wetTrimDb = 0, dryTrimDb = 0;  // Level matching
+    double wetTrimDb = 0, dryTrimDb = 0;  // Level matching and loud
 };
 
 inline Band sanitize(Band b) {

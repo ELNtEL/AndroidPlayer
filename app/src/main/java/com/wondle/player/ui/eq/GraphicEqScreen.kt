@@ -137,7 +137,11 @@ fun GraphicEqScreen(
             layout.keys[1], "Equalizer", { actions.setEnabled(!state.enabled) }, KeyStyle.Grey,
             text = if (state.enabled) "EQ ON" else "EQ OFF", lit = state.enabled, state = if (state.enabled) "On" else "Off",
         )
-        PixelKey(layout.keys[2], "Expert settings", onExpert, KeyStyle.Cream, text = "EXPERT")
+        PixelKey(
+            layout.keys[2], "Louder", { actions.setLoud(!state.loud) }, KeyStyle.Grey,
+            text = "LOUD", lit = state.loud, state = if (state.loud) "On" else "Off",
+        )
+        PixelKey(layout.keys[3], "Expert settings", onExpert, KeyStyle.Cream, text = "EXPERT")
     }
 
     if (saving) SaveDialog(state, userProfiles, { saving = false }, actions.saveAs)

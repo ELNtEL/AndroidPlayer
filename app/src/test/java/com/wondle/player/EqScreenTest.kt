@@ -71,6 +71,7 @@ class EqScreenTest {
         val colors = DeviceColors.default()
         val actions = EqActions(
             setEnabled = { state = state.copy(enabled = it) },
+            setLoud = { state = state.copy(loud = it) },
             edit = { state = state.copy(settings = it(state.settings).clamped(), profileName = null) },
             select = { state = state.copy(settings = it.settings, profileName = it.name) },
         )
@@ -119,6 +120,9 @@ class EqScreenTest {
         assertTrue(state.settings.isGraphic)
         rule.onNodeWithContentDescription("Equalizer").performClick()
         assertFalse(state.enabled)
+        rule.onNodeWithContentDescription("Louder").performClick()
+        assertTrue(state.loud)
+        capture("eq_loud")
     }
 
     @Test fun `sliders ask before replacing a custom curve`() {
