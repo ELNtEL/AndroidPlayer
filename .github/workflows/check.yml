@@ -30,7 +30,8 @@ jobs:
           export RELEASE_KEY_FILE="$RUNNER_TEMP/test.jks" RELEASE_KEY_PASSWORD=only-for-testing
           keytool -genkeypair -keystore "$RELEASE_KEY_FILE" -storepass "$RELEASE_KEY_PASSWORD" -alias player \
             -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Player test"
-          $GRADLE assembleRelease -Pabis=arm64-v8a,x86_64
+          $GRADLE externalNativeBuildRelease -Pabis=arm64-v8a,armeabi-v7a # What real phones use
+          $GRADLE assembleRelease -Pabis=x86,x86_64
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "CN=Player test"
       - uses: actions/upload-artifact@v4
@@ -71,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default, size: 720 1280 320 }       # The oldest version, on a small phone
+          - { api: 26, target: default, arch: x86, size: 720 1280 320 } # The oldest version, on a small 32-bit phone
           - { api: 29, target: default, size: 1080 2400 420 }
           - { api: 33, target: google_apis, size: 1440 3200 560 }  # A large, sharp screen
           - { api: 36, target: google_apis, size: 1080 2340 450 }
@@ -92,7 +93,7 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
-          arch: x86_64
+          arch: ${{ matrix.arch || 'x86_64' }}
           disk-size: 4096M
           disable-animations: true
           script: python3 phone-tests/smoke.py app-release.apk screenshots ${{ matrix.size }}

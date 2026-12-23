@@ -37,14 +37,20 @@ jobs:
         run: |
           [ -n "$RELEASE_KEY" ] && [ -n "$RELEASE_KEY_PASSWORD" ] || { echo "::error::The signing key is not in the repository's secrets"; exit 1; }
           echo "$RELEASE_KEY" | base64 -di > "$RELEASE_KEY_FILE"
-          ./gradlew --console=plain --no-configuration-cache assembleRelease
-          APK="Player-$VERSION.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$APK"
-          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
-          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
-          if grep -q "Android Debug" certs.txt; then echo "::error::Signed with the debug key"; exit 1; fi
-          sha256sum "$APK" > "$APK.sha256"
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          build() { # <file> <processor>
+            ./gradlew --console=plain --no-configuration-cache assembleRelease "-Pabis=$2"
+            mv app/build/outputs/apk/release/app-release.apk "$1"
+            "$TOOLS/apksigner" verify --print-certs "$1" | tee certs.txt
+            if grep -q "Android Debug" certs.txt; then echo "::error::Signed with the debug key"; exit 1; fi
+            "$TOOLS/aapt2" dump badging "$1" | grep -x "native-code: '$2'" || { echo "::error::$1 is not only for $2"; exit 1; }
+            sha256sum "$1" > "$1.sha256"
+          }
+          build "Player-$VERSION.apk" arm64-v8a
+          build "Player-$VERSION-32bit.apk" armeabi-v7a
+          printf '\n**Which file?** Take `Player-%s.apk`. Only if your phone says that the app is not compatible, take `Player-%s-32bit.apk`.\n' \
+            "$VERSION" "$VERSION" >> "$RUNNER_TEMP/notes.md"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Player $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "Player-$VERSION.apk" "Player-$VERSION.apk.sha256"
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Player $VERSION" --notes-file "$RUNNER_TEMP/notes.md" Player-"$VERSION"*.apk*

@@ -6,11 +6,12 @@ YouTube, play songs from there, and save the ones you want to keep.
 It looks like an old pocket device, and takes its colors from the cover of the song that is playing.
 
 ## Download
-1. On your phone, open the [latest release](https://github.com/ELNtEL/AndroidPlayer/releases/latest) and download the `.apk` file.
+1. On your phone, open the [latest release](https://github.com/ELNtEL/AndroidPlayer/releases/latest) and download `Player-….apk`.
+   If your phone says that the app is not compatible, take the file that ends in `-32bit.apk` instead.
 2. Open the file. Android asks whether your browser may install apps: allow it, then install.
 3. Open Player and let it read your music.
 
-It needs Android 8 or later on a 64-bit phone. Install newer versions over the old one: your
+It needs Android 8 or later. Install newer versions over the old one: your
 playlists and settings stay.
 
 Please only download songs that you are allowed to.
@@ -53,7 +54,7 @@ The equalizer itself is C++, in `app/src/main/cpp/dsp`. Its tests are in `dsp-te
 - Hi-res files keep their sample rate, but are played with 16-bit resolution: Media3 converts them
   before custom audio processing. The output of the equalizer is dithered to 16-bit.
 - Bluetooth devices with exactly the same name share their EQ settings.
-- 64-bit (arm64) phones only, and upright only.
+- Upright only.
 - Downloading needs Android 10 or later. Playing from YouTube works on every version.
 - Playing from YouTube starts after a few seconds and uses about 1 MB of data per minute.
 - YouTube changes often: if everything from there fails, try again later, since the app updates yt-dlp itself.

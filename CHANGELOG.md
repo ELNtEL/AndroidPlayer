@@ -1,5 +1,8 @@
 # Changes
 
+## 1.0.1
+- Works on phones with a 32-bit Android, such as the Samsung Galaxy A13 and M13
+
 ## 1.0.0
 The first public version.
 

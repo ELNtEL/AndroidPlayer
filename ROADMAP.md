@@ -22,7 +22,7 @@ One milestone at a time. Each one ends with something you can install and use.
 - [x] Every push is tried on virtual phones with Android 8, 10, 13 and 16, in four screen sizes
 - [ ] 30 minutes of background playback on a real Samsung, and on a real Xiaomi or Oppo
 - [ ] Smooth scrolling on a cheap phone
-- [ ] A separate APK for 32-bit phones
+- [x] A separate APK for 32-bit phones
 
 ## M4 (1.0.0): public on GitHub
 **MVP:** a stranger can download it from the Releases page and update it later.

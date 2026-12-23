@@ -1,6 +1,7 @@
 // The bridge between NativeEq.kt and the engine. Each function's name spells out the Kotlin
 // class and method it belongs to. Nothing here allocates on the audio path.
 #include <jni.h>
+#include <cstdint>
 
 #include <algorithm>
 #include <vector>
@@ -13,7 +14,7 @@ namespace {
 
 constexpr int kHeader = 5, kPerBand = 5, kParamCount = kHeader + kMaxBands * kPerBand;
 
-Engine* engine(jlong handle) { return reinterpret_cast<Engine*>(handle); }
+Engine* engine(jlong handle) { return reinterpret_cast<Engine*>(static_cast<intptr_t>(handle)); }
 
 Params readParams(JNIEnv* env, jdoubleArray array) {
     Params p;
@@ -42,7 +43,7 @@ int16_t* samples(JNIEnv* env, jobject buffer, jint byteOffset) {
 #define EQ_JNI(type, name) \
     extern "C" JNIEXPORT type JNICALL Java_com_wondle_player_eq_NativeEq_##name
 
-EQ_JNI(jlong, create)(JNIEnv*, jobject) { return reinterpret_cast<jlong>(new Engine()); }
+EQ_JNI(jlong, create)(JNIEnv*, jobject) { return static_cast<jlong>(reinterpret_cast<intptr_t>(new Engine())); }
 
 EQ_JNI(void, setParams)(JNIEnv* env, jobject, jlong h, jdoubleArray params) {
     engine(h)->setParams(readParams(env, params));
