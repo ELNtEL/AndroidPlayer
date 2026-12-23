@@ -12,7 +12,7 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  GRADLE: ./gradlew --console=plain --no-configuration-cache
+  GRADLE: bash .github/gradle.sh
 
 jobs:
   build:

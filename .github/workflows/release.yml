@@ -39,7 +39,7 @@ jobs:
           echo "$RELEASE_KEY" | base64 -di > "$RELEASE_KEY_FILE"
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           build() { # <file> <processor>
-            ./gradlew --console=plain --no-configuration-cache assembleRelease "-Pabis=$2"
+            bash .github/gradle.sh assembleRelease "-Pabis=$2"
             mv app/build/outputs/apk/release/app-release.apk "$1"
             "$TOOLS/apksigner" verify --print-certs "$1" | tee certs.txt
             if grep -q "Android Debug" certs.txt; then echo "::error::Signed with the debug key"; exit 1; fi

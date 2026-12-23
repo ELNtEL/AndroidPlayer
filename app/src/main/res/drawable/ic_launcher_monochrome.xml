@@ -1,0 +1,5 @@
+<!-- The cassette in one color, for phones that color their icons to match the wallpaper. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="54" android:viewportHeight="54">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M15,19h24v1h-24zM14,20h26v6h-26zM14,26h4v1h-4zM36,26h4v1h-4zM20,27h3v1h-3zM31,27h3v1h-3zM19,28h2v1h-2zM22,28h2v1h-2zM30,28h2v1h-2zM33,28h2v1h-2zM19,29h1v1h-1zM23,29h1v1h-1zM30,29h1v1h-1zM34,29h1v1h-1zM19,30h2v1h-2zM22,30h2v1h-2zM25,28h4v3h-4zM30,30h2v1h-2zM33,30h2v1h-2zM14,27h3v5h-3zM20,31h3v1h-3zM31,31h3v1h-3zM37,27h3v5h-3zM14,32h4v1h-4zM36,32h4v1h-4zM14,33h26v1h-26zM14,34h5v1h-5zM35,34h5v1h-5zM15,35h4v1h-4zM35,35h4v1h-4z" />
+</vector>
