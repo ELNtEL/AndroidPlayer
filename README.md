@@ -66,8 +66,8 @@ See [PHONE-TESTS.md](PHONE-TESTS.md) for what can only be checked on a phone.
 
 ## Release
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and describe the changes in `CHANGELOG.md`.
-2. Push a tag with the same name, such as `v1.0.0`. GitHub then runs every check, builds the APK, signs it and
-   publishes it. Nothing is published if a check fails.
+2. On the Actions page, choose **Release**, then **Run workflow**. GitHub then runs every check,
+   builds the APKs, signs them and publishes them. Nothing is published if a check fails.
 
 Releases are signed with a key that is not in this repository. Android refuses updates signed with
 another key, so losing it means that everyone has to reinstall.

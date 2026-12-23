@@ -1,8 +1,10 @@
-# Pushing a tag such as v0.8.0 runs every check, then publishes the app on the Releases page.
+# Runs every check, then publishes the app on the Releases page. Start it with "Run workflow" on the Actions
+# page, which also works on a phone and creates the tag, or by pushing a tag such as v0.8.0.
 name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -18,10 +20,16 @@ jobs:
       contents: write # To create the release
     steps:
       - uses: actions/checkout@v4
-      - name: The tag must match the app's version
+      - name: Find the version and what changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "::error::The app says $VERSION, the tag says $GITHUB_REF_NAME"; exit 1; }
+          case "$GITHUB_REF" in
+            refs/tags/"v$VERSION" | refs/heads/main) ;;
+            *) echo "::error::Release version $VERSION from main or from the tag v$VERSION, not from $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "::error::$VERSION is already published"; exit 1; fi
           awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has nothing about $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -53,4 +61,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "PixMedia $VERSION" --notes-file "$RUNNER_TEMP/notes.md" PixMedia-"$VERSION"*.apk*
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "PixMedia $VERSION" --notes-file "$RUNNER_TEMP/notes.md" PixMedia-"$VERSION"*.apk*
