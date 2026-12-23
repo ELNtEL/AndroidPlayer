@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import java.io.IOException
 
 sealed interface YouTubeSearch {
     data object Idle : YouTubeSearch
@@ -30,11 +31,14 @@ sealed interface YouTubeSearch {
     data class Failed(val reason: String) : YouTubeSearch
 }
 
-/** [prepare] and [find] block, so they run in the background. */
+private const val READY_EARLY = 3
+
+/** The functions block, so they run in the background. */
 class YouTubeViewModel(
     tracks: Flow<List<Track>>,
     private val prepare: () -> Unit,
     private val find: (String) -> List<OnlineSong>,
+    private val findStream: (videoId: String) -> Unit = {},
 ) : ViewModel() {
     val query = MutableStateFlow("")
 
@@ -48,6 +52,8 @@ class YouTubeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private var job: Job? = null
+    private var early: Job? = null
+    private var earlyId: String? = null
     private var warm = false
 
     /** Gets yt-dlp ready while the user is still typing, because the first time is slow. */
@@ -68,10 +74,13 @@ class YouTubeViewModel(
         val words = query.value.trim()
         if (words.isEmpty()) return
         job?.cancel()
+        early?.cancel()
         _search.value = YouTubeSearch.Searching
         job = viewModelScope.launch {
             _search.value = try {
-                YouTubeSearch.Results(runInterruptible(Dispatchers.IO) { find(words) })
+                val songs = runInterruptible(Dispatchers.IO) { find(words) }
+                findEarly(songs.map { it.videoId }.filter { it !in saved.value }.take(READY_EARLY))
+                YouTubeSearch.Results(songs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -80,8 +89,30 @@ class YouTubeViewModel(
         }
     }
 
+    /** Finding where a song is takes most of the time before it starts, so do that for the likely ones already. */
+    private fun findEarly(videoIds: List<String>) {
+        early = viewModelScope.launch {
+            for (id in videoIds) {
+                earlyId = id
+                try {
+                    runInterruptible(Dispatchers.IO) { findStream(id) }
+                } catch (e: IOException) {
+                    Log.i("YouTubeViewModel", "No address for $id yet: ${e.message}")
+                    break // Playing it tries again, and tells the user if that fails too.
+                }
+            }
+            earlyId = null
+        }
+    }
+
+    /** Call when a song is chosen: finding other ones would only slow it down. */
+    fun onPlay(videoId: String) {
+        if (earlyId != videoId) early?.cancel()
+    }
+
     fun clear() {
         job?.cancel()
+        early?.cancel()
         query.value = ""
         _search.value = YouTubeSearch.Idle
     }

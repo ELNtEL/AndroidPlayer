@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             initializer { FoldersViewModel(app.library, app.settings) }
             initializer { PlayerViewModel(app) }
             initializer { EqViewModel(app) }
-            initializer { YouTubeViewModel(app.library.tracks, { app.ytDlp.prepare() }, { app.ytDlp.search(it) }) }
+            initializer { YouTubeViewModel(app.library.tracks, { app.ytDlp.prepare() }, { app.ytDlp.search(it) }, { app.streams.get(it) }) }
         }
     }
 
@@ -274,9 +274,13 @@ class MainActivity : ComponentActivity() {
         }
         val downloads by app.downloads.items.collectAsStateWithLifecycle()
         val keep = rememberKeep()
+        val youTube: YouTubeViewModel = viewModel(factory = factory)
         val online = remember(keep) {
             OnlineActions(
-                play = player::playOnline,
+                play = {
+                    youTube.onPlay(it.videoId)
+                    player.playOnline(it)
+                },
                 playNext = {
                     player.playOnlineNext(it)
                     app.showMessage("Playing next: ${it.title}")
@@ -296,7 +300,7 @@ class MainActivity : ComponentActivity() {
             onOpenSettings = { open(Screen.Settings) },
             onOpenPlayer = { open(Screen.Player) },
             onTogglePlay = player::togglePlay,
-            youTubeViewModel = viewModel(factory = factory),
+            youTubeViewModel = youTube,
             onlineActions = online,
             downloading = downloads.size,
         )

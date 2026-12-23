@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 
 /** Where the sound of a video is, until [expiresAtMs]. */
 data class AudioStream(val url: String, val headers: Map<String, String>, val expiresAtMs: Long)
@@ -46,12 +48,22 @@ class StreamCache(private val source: StreamSource, private val now: () -> Long 
         override fun removeEldestEntry(eldest: Map.Entry<String, AudioStream>) = size > 50
     }
 
+    private val lookups = ConcurrentHashMap<String, ReentrantLock>()
+
+    /** If someone else is already looking for this address, this waits for their answer. */
     fun get(videoId: String): AudioStream {
-        synchronized(streams) {
-            streams[videoId]?.let { if (it.expiresAtMs - now() > 5 * 60_000) return it }
+        known(videoId)?.let { return it }
+        val lookup = lookups.getOrPut(videoId) { ReentrantLock() }
+        lookup.lockInterruptibly()
+        try {
+            return known(videoId) ?: source.findStream(videoId).also { synchronized(streams) { streams[videoId] = it } }
+        } finally {
+            lookup.unlock()
         }
-        return source.findStream(videoId).also { synchronized(streams) { streams[videoId] = it } }
     }
+
+    private fun known(videoId: String): AudioStream? =
+        synchronized(streams) { streams[videoId] }?.takeIf { it.expiresAtMs - now() > 5 * 60_000 }
 
     fun forget(videoId: String) {
         synchronized(streams) { streams.remove(videoId) }

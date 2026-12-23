@@ -39,6 +39,9 @@ import com.wondle.player.playback.videoIdOf
 import com.wondle.player.ui.pixel.BigCover
 import com.wondle.player.ui.pixel.CoverColors
 import com.wondle.player.ui.pixel.patternCover
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -134,6 +137,27 @@ class YouTubeTest {
         cache.forget("a")
         cache.get("a")
         assertEquals(3, lookups)
+    }
+
+    @Test fun `two at once share one lookup, and a stopped one doesn't spoil it for the other`() {
+        val lookups = AtomicInteger()
+        val cache = StreamCache({ id ->
+            lookups.incrementAndGet()
+            Thread.sleep(300) // Throws when interrupted, as yt-dlp does
+            AudioStream("https://a.googlevideo.com/$id", emptyMap(), future)
+        })
+        val answers = ConcurrentLinkedQueue<String>()
+        List(2) { thread { answers += cache.get("a").url } }.forEach { it.join() }
+        assertEquals(1, lookups.get())
+        assertEquals(2, answers.size)
+
+        val stopped = thread { try { cache.get("b") } catch (_: InterruptedException) { } }
+        while (lookups.get() < 2) Thread.sleep(5)
+        val waiting = thread { answers += cache.get("b").url }
+        Thread.sleep(50)
+        stopped.interrupt()
+        waiting.join()
+        assertEquals("https://a.googlevideo.com/b", answers.last())
     }
 
     @Test fun `a refused address is looked up again, but only once`() {

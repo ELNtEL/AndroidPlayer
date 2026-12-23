@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.wondle.player.ui.pixel.Align
 import com.wondle.player.ui.pixel.Area
 import com.wondle.player.ui.pixel.CoverPicture
@@ -213,9 +214,9 @@ private fun MiniPlayer(layout: LibraryLayout, keys: LibraryKeys) {
             )
             .pixels(unit) { drawMiniPlayer(colors, fraction) },
     ) {
-        CoverPicture(item.cover, item.album ?: item.title, Modifier.at(unit, Area(8, 7, 10, 10)))
+        CoverPicture(item.cover, item.album ?: item.title, Modifier.at(unit, Area(8, 7, 10, 10)), 30.dp)
         // As tall as the space for it, whatever size of text the phone is set to.
-        val size = with(LocalDensity.current) { (5 * unit).toSp() }
+        val size = with(LocalDensity.current) { (6 * unit).toSp() }
         Box(Modifier.at(unit, Area(21, 6, layout.mini.width - 29, 7)).clearAndSetSemantics { }, Alignment.CenterStart) {
             Text(
                 if (state.isLoading) "Tuning in" else item.title,

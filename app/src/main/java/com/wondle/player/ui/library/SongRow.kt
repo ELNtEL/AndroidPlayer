@@ -71,7 +71,7 @@ fun EntryMenu(open: Boolean, onDismiss: () -> Unit, entries: MenuEntries) {
 
 /**
  * One entry in a list. Holding it opens its [menu]. Names get as many lines as they need.
- * With [wide], it has the shape of a video, with [right] in the corner of the picture.
+ * With [wide], it has the shape of a video, a sharp picture, and [right] in its corner.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -120,7 +120,7 @@ fun EntryRow(
         ) {
             when {
                 wide -> Box(Modifier.size(104.dp, 58.5.dp)) {
-                    CoverPicture(cover, coverName, Modifier.fillMaxSize(), 104.dp)
+                    CoverPicture(cover, coverName, Modifier.fillMaxSize(), 104.dp, sharp = true)
                     if (right.isNotEmpty()) {
                         Text(
                             right,

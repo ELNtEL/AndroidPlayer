@@ -15,6 +15,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -26,6 +27,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
+
+/** The squares that covers in lists are made of. 48 dp, as in a row, is 32 of them. */
+private val FINE_PIXEL = 1.5.dp
 
 /** A cover for the player: the picture itself, and the colors it gives the device. */
 class BigCover(val source: Pixels, val colors: CoverColors)
@@ -43,18 +47,19 @@ class CoverStore(private val load: (Cover, sizePx: Int) -> Pixels?) {
     // Reading many files at once would only make them wait for each other.
     private val background = Dispatchers.IO.limitedParallelism(3)
 
-    fun cachedPicture(cover: Cover, name: String, sizePx: Int): ImageBitmap? = pictures.get(Triple(cover, name, sizePx))
+    fun cachedPicture(cover: Cover, name: String, size: Int): ImageBitmap? = pictures.get(Triple(cover, name, size))
 
     fun cachedBig(cover: Cover, name: String): BigCover? = big.get(cover to name)
 
-    /** The cover as it is, for lists. */
-    suspend fun picture(cover: Cover, name: String, sizePx: Int): ImageBitmap =
-        cachedPicture(cover, name, sizePx) ?: withContext(background) {
-            val picture = read(cover, sizePx)
+    /** A cover for lists. A [sharp] one is about [size] pixels large, others have exactly that many. */
+    suspend fun picture(cover: Cover, name: String, size: Int, sharp: Boolean): ImageBitmap =
+        cachedPicture(cover, name, size) ?: withContext(background) {
+            val picture = read(cover, if (sharp) size else size * 3)
             // Made larger first, then shrunk, so its edges are smooth.
-            val shown = (picture ?: shrink(patternCover(name, sizePx * 2), sizePx, sizePx)).toBitmap(1).asImageBitmap()
+            val source = picture ?: patternCover(name, size * 3)
+            val shown = (if (sharp && picture != null) picture else shrink(source, size, size)).toBitmap(1).asImageBitmap()
             shown.prepareToDraw() // Moves it to the graphics memory now, not in the middle of scrolling.
-            shown.also { if (picture != null || cover.videoId == null) pictures.put(Triple(cover, name, sizePx), it) }
+            shown.also { if (picture != null || cover.videoId == null) pictures.put(Triple(cover, name, size), it) }
         }
 
     suspend fun big(cover: Cover, name: String): BigCover =
@@ -79,20 +84,24 @@ class CoverStore(private val load: (Cover, sizePx: Int) -> Pixels?) {
 val LocalCovers = staticCompositionLocalOf { CoverStore { _, _ -> null } }
 
 @Composable
-fun rememberPicture(cover: Cover?, name: String, sizePx: Int): ImageBitmap? {
+private fun rememberPicture(cover: Cover?, name: String, size: Int, sharp: Boolean): ImageBitmap? {
     val store = LocalCovers.current
-    val picture by produceState(cover?.let { store.cachedPicture(it, name, sizePx) }, store, cover, name, sizePx) {
-        value = cover?.let { store.picture(it, name, sizePx) }
+    val picture by produceState(cover?.let { store.cachedPicture(it, name, size) }, store, cover, name, size) {
+        value = cover?.let { store.picture(it, name, size, sharp) }
     }
     return picture
 }
 
-/** A sharp cover that fills its place. */
+/** A cover that is [size] wide, made of small squares unless it is [sharp]. */
 @Composable
-fun CoverPicture(cover: Cover?, name: String, modifier: Modifier, size: Dp = 48.dp) {
-    val picture = rememberPicture(cover, name, with(LocalDensity.current) { size.roundToPx() })
+fun CoverPicture(cover: Cover?, name: String, modifier: Modifier, size: Dp = 48.dp, sharp: Boolean = false) {
+    val count = with(LocalDensity.current) { size.roundToPx() / if (sharp) 1 else FINE_PIXEL.roundToPx().coerceAtLeast(1) }
+    val picture = rememberPicture(cover, name, count.coerceAtLeast(1), sharp)
     Box(modifier.background(Color(LocalDevice.current.lcdDim))) {
-        if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (picture != null) Image(
+            picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            filterQuality = if (sharp) FilterQuality.Medium else FilterQuality.None, // None keeps the squares hard.
+        )
     }
 }
 

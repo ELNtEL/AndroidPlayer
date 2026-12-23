@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wondle.player.data.Album
@@ -63,7 +62,7 @@ import com.wondle.player.ui.pixel.pixelHeight
 import com.wondle.player.ui.pixel.pixelSize
 import com.wondle.player.ui.pixel.pixels
 import com.wondle.player.ui.theme.ListText
-import com.wondle.player.ui.theme.Plex
+import com.wondle.player.ui.theme.FinePixels
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -272,12 +271,12 @@ fun SearchField(
     val unit = LocalGrid.current.unit
     val colors = LocalDevice.current
     val ink = Color(colors.lcdInk)
-    val size = with(LocalDensity.current) { (8 * unit).toSp() }
+    val size = with(LocalDensity.current) { (9 * unit).toSp() }
     BasicTextField(
         query, { onQueryChange(it.take(200)) },
         modifier.at(unit, at).semantics { contentDescription = label },
         singleLine = true,
-        textStyle = TextStyle(ink, size, FontWeight.SemiBold, fontFamily = Plex),
+        textStyle = TextStyle(ink, size, fontFamily = FinePixels),
         cursorBrush = SolidColor(ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = onSearch?.let { search -> { search() } }),
